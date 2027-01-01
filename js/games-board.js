@@ -76,14 +76,14 @@ function sketchPad() {
   $("[data-wipe]").onclick = () => { wipeIt(); Sound.whoosh(); };
 }
 game({ id: "draw", name: "ارسمها", color: "#2fd6b5", tag: "ارسم وفريقك يخمّن",
-  how: { who: "كل دور رسّام واحد، وفريقه يخمّن.", goal: "فريقكم يعرف الكلمة من رسمتكم.", steps: ["الكل يغمّض إلا الرسّام، وهو يشوف الكلمة.", "يرسم على الشاشة بدون كلام ولا حروف ولا أرقام.", "الفريق يخمّن قبل يخلص الوقت."],
+  how: { who: "كل دور رسّام واحد، وفريقه يخمّن.", goal: "فريقكم يعرف الكلمة من رسمتكم.", steps: ["الرسّام بس يشوف الكلمة.", "يرسم على الشاشة بدون كلام ولا حروف ولا أرقام.", "الفريق يخمّن قبل يخلص الوقت."],
     score: "صح = ٢٠٠ نقطة. خلال ٢٠ ثانية: ١٠٠ زيادة. الخطفة = ١٠٠.", end: "كل فريق يرسم مرتين. وإذا الفرق ٣ أو ٤، مرة.", special: "خلص الوقت؟ فريق ثاني له تخمين واحد يخطفها.",
     example: ["دانة تشوف: «ساهر».", "ترسم سيارة وكاميرا تفلّش.", "الفريق: «حادث! تصوير!… ساهر!»", "جواب سريع: ٣٠٠ نقطة."] },
   async run() {
     const n = S.teams.length, turns = n === 2 ? 4 : n;
     for (let t = 0; t < turns; t++) {
       const k = (ranking().at(-1) + t) % n, who = nextPlayer(k), [word] = draw("drawing", DRAWINGS);
-      await secret("الكل يغمّض", `<small>ارسمها</small><h1>${word}</h1>`, "إلا الرسّام", who);
+      await Secret.show([{ to: [personOf(k, who)], q: "ارسمها", word }]);
       scene(`<div class="padhead">${plate(k, "sly")}<h2>${esc(who)} يرسم</h2></div><div class="padwrap"><canvas id="pad" width="1500" height="560"></canvas><div class="pens">${["#120c1c", "#e8344e", "#1f7ae0", "#19a35a", "#ffb000", "#fffdf6"].map((c, i) => `<button data-pen="${c}" class="${i ? "" : "on"}" style="background:${c}">${i === 5 ? "مسح" : ""}</button>`).join("")}<button data-wipe>امسح الكل</button></div></div>`, "drawscreen");
       sketchPad();
       const clock = timer(60), pressed = ask([["خمّنوها ✓", "yes", "yes"], ["ما خمّنوها", "no", "no"]]);

@@ -16,7 +16,7 @@ const RULES = `<h2>مين الأطرش؟</h2><p><b>وش الهدف؟</b> اكش�
 <p><b>كيف أكسب نقاط؟</b> صوتك على الأطرش؟ لك ٢٠٠ نقطة. ينجو الأطرش لو صوّت عليه أقل من النص. الأطرش اللي ينجو له ٣٠٠ نقطة. ما فيه خصم.</p>`;
 
 const BOARD_RULES = `<h2>لوحة المملكة</h2><p><b>وش الهدف؟</b> أكثر دلال يفوز. تعادلتوا؟ أكثر نقاط يفوز.</p>
-<ol><li>سؤال سريع: أول جواب صح له ٦ خطوات. الثاني ٤، الثالث ٣. الباقين خطوتين.</li><li>اختيار سري: خطوتين زيادة، أو ١٢٠ نقطة، أو ساهر، أو خطوة.</li><li>وصلت الدلّة أو عدّيتها؟ لك تشتريها. أكثر من لاعب؟ مزاد بالسر.</li><li>من الجولة ٣: تشتري المكان. كل ما وقف عنده غيرك، لك ٦٠ نقطة.</li><li>السهرة الكاملة بعد المفاجأة: فيه مترو وأغراض.</li></ol>`;
+<ol><li>كل جولة لعبة كاملة. الأول ٦ خطوات، الثاني ٤، الثالث ٣، والباقين خطوتين.</li><li>اختيار سري: خطوتين زيادة، أو ١٢٠ نقطة، أو ساهر، أو خطوة.</li><li>وصلت الدلّة أو عدّيتها؟ لك تشتريها. أكثر من لاعب؟ مزاد بالسر.</li><li>من الجولة ٣: تشتري المكان. كل ما وقف عنده غيرك، لك ٦٠ نقطة.</li><li>السهرة الكاملة بعد المفاجأة: فيه مترو وأغراض.</li></ol>`;
 function show(html) { if (html !== drawn) { drawn = html; $("#main").innerHTML = html; return true; } return false; }
 
 /* ---------- joining ---------- */
@@ -107,7 +107,7 @@ function paint() {
   const clock = `<div class="time"></div>`;
   until = task.until;
   if (task.type === "text") {
-    if (show(`${clock}<h2>سؤالك سر</h2><div class="q">${esc(task.q)}</div><input id="ans" maxlength="24" placeholder="جوابك" autocomplete="off" enterkeyhint="send"><p class="err"></p><button class="btn" id="send">أرسل جوابي</button>`)) {
+    if (show(`${clock}<h2>سؤالك سر</h2><div class="q">${esc(task.q)}</div><input id="ans" maxlength="28" placeholder="جوابك" autocomplete="off" enterkeyhint="send"><p class="err"></p><button class="btn" id="send">أرسل جوابي</button>`)) {
       const go = () => { const v = $("#ans").value.trim(); v ? send(v) : $(".err").textContent = "الجواب فاضي"; };
       $("#send").onclick = go; $("#ans").onkeydown = e => { if (e.key === "Enter") go(); };
     }

@@ -231,7 +231,7 @@ MORE.updown = [
 const NEXT = (i, total, last = "خلصنا") => go(i + 1 < total ? "اللي بعده" : last);
 const pairsReady = () => soloNight() || S.teams.every(t => t.players.length > 1);
 /** two players from different teams where possible */
-function duo() { const a = nextPerson(); let b = nextPerson(); if (b.team === a.team || b === a) b = pickOne(S.people.filter(p => p !== a && p.team !== a.team)) || S.people.find(p => p !== a); return [a, b]; }
+function duo() { const a = nextPerson(); let b = nextPerson(); if (b.team === a.team || b === a) b = pickOne(live().filter(p => p !== a && p.team !== a.team)) || S.people.find(p => p !== a); return [a, b]; }
 const duoHtml = (a, b, x = "مع") => `<div class="versus">${who(a, "happy")}<em>${x}</em>${who(b, "happy")}</div>`;
 /** a countdown of quick words: resolves with how many were got and how many fouls */
 async function sprint(head, sec, word, foul) {
@@ -255,12 +255,12 @@ async function bomb(solo) {
   for (let r = 0, total = rounds(3, 5); r < total; r++) {
     const [cat] = draw("bomb", MORE.bomb);
     scene(`${bigNum(r + 1, "قنبلة")}<h1>${cat}</h1><p>قول وحدة وسلّم الدور. لا تكرر!</p>`); await go("ولّع الفتيل");
-    let fused = false, i = solo ? rnd(S.people.length) : rnd(S.teams.length);
+    let fused = false, i = solo ? rnd(live().length) : rnd(S.teams.length);
     const fuse = sleep(14000 + rnd(26000)).then(() => fused = true), tick = setInterval(() => Sound.tick(), 700);
     let p;
     try {
       while (!fused) {
-        p = solo ? S.people[i % S.people.length] : i % S.teams.length;
+        p = solo ? live()[i % live().length] : i % S.teams.length;
         scene(`<h2 class="kicker">${cat}</h2>${solo ? who(p, "wow") : plate(p, "wow", `<i>${esc(nextPlayer(p))}</i>`)}<h1>دورك… بسرعة!</h1>`, "bombscreen");
         const pressed = await Promise.race([fuse, ask([["قالها ✓ التالي", "ok", "yes"]])]);
         $("#screen .act")?.remove();
@@ -290,7 +290,7 @@ async function auction(solo) {
     const [cat] = draw("auction", MORE.auction);
     scene(`${bigNum(r + 1, "مزاد")}<h1>${cat}</h1><p>زايدوا بصوت عالي: «نعد ٥!»… «٧!»</p>`); say("start"); await go("وقّفوا المزاد");
     let w;
-    if (solo) w = await pickPlayer(S.people, "مين أعلى مزايد؟");
+    if (solo) w = await pickPlayer(live(), "مين أعلى مزايد؟");
     else { scene(`<h1>مين أعلى مزايد؟</h1><h2>${cat}</h2>`); w = await askTeam(); }
     scene(`<h1>كم قال؟</h1><h2>${cat}</h2>`);
     const n = await ask(BIDS.map(v => [AR(v), v, "num"]), "nums"), worth = Math.min(600, n * 50), name = solo ? w.name : T(w).name;
@@ -319,7 +319,7 @@ async function password(solo) {
     const [word] = draw("password", MORE.password);
     const givers = solo ? [nextPerson()] : teamIds().map(k => ({ k, name: nextPlayer(k) }));
     scene(`<h1>${solo ? "الملمّح" : "الملمّحين"}</h1>${chipsRow(givers.map(g => g.name))}<p>${solo ? "تلميحة كلمة وحدة، والكل يخمّن" : "كل ملمّح يلمّح لفريقه"}</p>`); await go("يلا");
-    await secret("الكل يغمّض", `<small>كلمة السر</small><h1>${word}</h1>`, "إلا", givers.map(g => g.name).join(" و"));
+    await Secret.show([{ to: solo ? givers : givers.map(g => personOf(g.k, g.name)), q: "كلمة السر", word }]);
     let worth = 500, done = false;
     for (let clue = 0; clue < 8 && !done; clue++) {
       const g = solo ? givers[0] : givers[(r + clue) % givers.length];
@@ -327,7 +327,7 @@ async function password(solo) {
       const res = await ask([["عرفوها ✓", "yes", "yes"], ["ما عرفوها", "no", "no"]]);
       if (res === "yes") {
         if (solo) {
-          const q = await pickPlayer(S.people.filter(x => x !== g), "مين عرفها؟", "تراجع");
+          const q = await pickPlayer(live().filter(x => x !== g), "مين عرفها؟", "تراجع");
           if (!q) { clue--; continue; }
           scene(`${stamp("كلمة السر!", "yes")}<div class="answer">${word}</div>${duoHtml(q, g, "و")}<p>اللي عرفها له ${AR(worth)}، والملمّح نصها</p>`); soloAward({ [q.id]: worth, [g.id]: worth / 2 }, "كلمة السر");
         } else { scene(`${stamp("كلمة السر!", "yes")}<div class="answer">${word}</div>${plate(g.k, "happy", `<i>+${AR(worth)}</i>`)}`); award({ [g.k]: worth }, "كلمة السر"); }
@@ -356,7 +356,7 @@ async function backs(solo) {
     scene(`<div class="stamp gold">خلص!</div>${solo ? who(p, "happy", `<i>+${AR(got * 100)}</i>`) : plate(k, "happy", `<i>+${AR(got * 100)}</i>`)}<p>عرف ${AR(got)}</p>`);
     if (solo) {
       soloAward({ [p.id]: got * 100 }, "ظهرك للشاشة"); await go("أحسن ممثل؟");
-      const a = await pickPlayer(S.people.filter(x => x !== p), "مين أحسن ممثل؟ له ١٥٠ نقطة", "ولا أحد");
+      const a = await pickPlayer(live().filter(x => x !== p), "مين أحسن ممثل؟ له ١٥٠ نقطة", "ولا أحد");
       if (a) soloAward({ [a.id]: 150 }, "أحسن ممثل");
     } else { award({ [k]: got * 100 }, "ظهرك للشاشة"); await NEXT(i, total); }
   }
@@ -437,7 +437,7 @@ async function race(solo, { id, name, list, total, show, worth }) {
     const out = new Set(), clock = timer(30);
     let win = null;
     while (win === null) {
-      const open = solo ? S.people.filter(p => !out.has(p.id)) : teamIds().filter(k => !out.has(k));
+      const open = solo ? live().filter(p => !out.has(p.id)) : teamIds().filter(k => !out.has(k));
       if (!open.length) break;
       const r = await Promise.race([clock.done.then(() => "time"), ask([["أحد جاوب!", "buzz"], ["اكشفوا الجواب", "time", "ghost"]])]);
       $("#screen .act")?.remove();
@@ -475,12 +475,12 @@ async function wave(solo) {
     const p = solo ? nextPerson() : null, k = solo ? p.team : i % S.teams.length, name = solo ? p.name : nextPlayer(k);
     const [l, r] = draw("wave", MORE.wave)[0], target = 1 + rnd(10);
     scene(`${solo ? who(p, "wow") : plate(k, "wow", `<i>${esc(name)}</i>`)}<h1>الملمّح</h1>${scale(l, r)}`); await go("يلا");
-    await secret("الكل يغمّض", `${scale(l, r, target)}<h2>رقمك ${AR(target)}: قل مثال يوصف هالدرجة</h2>`, "إلا", name);
+    await Secret.show([{ to: [solo ? p : personOf(k, name)], q: `${l} ١ ↔ ١٠ ${r}`, word: `رقمك ${AR(target)}` }]);
     scene(`<p class="kicker">${esc(name)} قال مثال…</p>${scale(l, r)}<p>${solo ? "كل واحد يختار رقم في راسه، وعلى ثلاثة ارفعوا أصابعكم" : "تناقشوا واتفقوا على رقم"}</p>`);
     if (solo) {
       await go("جاهزين"); await chant("ارفعوا أصابعكم");
       scene(`<h1>الرقم كان</h1>${scale(l, r, target)}`); Sound.sting("gold"); await go("مين قرّب؟");
-      const room = S.people.filter(x => x !== p);
+      const room = live().filter(x => x !== p);
       scene(scale(l, r, target));
       const exact = await pickPlayers(room, `مين رفع ${AR(target)} بالضبط؟`);
       const near = await pickPlayers(room.filter(x => !exact.includes(x)), "ومين قريب (رقم فوق أو تحت)؟");

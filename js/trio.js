@@ -47,7 +47,7 @@ async function whoami(solo) {
     const [answer, all] = draw("whoami", MORE.whoami)[0], clues = all.split("~"), out = new Set();
     let shown = 1, win = null;
     while (win === null) {
-      const open = solo ? S.people.filter(p => !out.has(p.id)) : teamIds().filter(k => !out.has(k));
+      const open = solo ? live().filter(p => !out.has(p.id)) : teamIds().filter(k => !out.has(k));
       if (!open.length) break;
       const worth = (5 - shown) * 100;
       scene(`<p class="kicker">مين أنا؟ · ${AR(i + 1)} من ${AR(total)} · نقاطها ${AR(worth)}</p><ol class="clues">${clues.slice(0, shown).map(c => `<li>${c}</li>`).join("")}</ol>`, "cluescreen");
@@ -105,10 +105,10 @@ async function keypad(head) {
   }
 }
 async function closest(solo) {
-  for (let i = 0, total = rounds(4, 6); i < total; i++) {
+  for (let i = 0, total = S.mode === "mm" ? 3 : rounds(4, 6); i < total; i++) {
     const [q, a] = draw("closest", MORE.closest)[0];
     // whoever goes first changes every question: going last is an advantage
-    const sides = solo ? Array.from({ length: Math.min(4, S.people.length) }, nextPerson) : teamIds().map((_, n) => teamIds()[(n + i) % S.teams.length]);
+    const sides = solo ? Array.from({ length: Math.min(4, live().length) }, nextPerson) : teamIds().map((_, n) => teamIds()[(n + i) % S.teams.length]);
     const name = x => solo ? x.name : T(x).name, said = [];
     scene(`<p class="kicker">${AR(i + 1)} من ${AR(total)}</p>${card(`<h1>${q}</h1>`, "question")}<p>بالترتيب: ${sides.map(x => esc(name(x))).join("، ")}</p>`); await go("قولوا أرقامكم");
     for (const x of sides) said.push(await keypad(`<p class="kicker">${q}</p><h1>${esc(name(x))}: كم؟</h1>`));

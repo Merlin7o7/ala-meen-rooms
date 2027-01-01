@@ -59,12 +59,10 @@ const EVENTS = [
     } },
   { icon: "swap", name: "تحالف مؤقت", text: "آخر فريقين حلفاء لعبة وحدة. كسب واحد؟ للثاني نص نقاطه.", when: () => S.teams.length >= 3, go: () => { const [a, b] = ranking().slice(-2); S.ally = [a, b]; return `${T(a).name} و${T(b).name} صاروا حلفاء`; } },
   { icon: "eye", name: "رهان سري", text: "كل فريق يختار بالسر مين يجمع أكثر في اللعبة الجاية. الاختيار الصح له ٢٠٠ نقطة.", go: async () => {
-      S.bets = {};
-      for (const k of teamIds()) {
-        view(`${emblem("closed", "huge")}<h1>الكل يغمّض</h1><h2>إلا ${esc(T(k).name)}</h2>`); await go("مغمّضين");
-        view(`<h1>${esc(T(k).name)}، على مين تراهنون؟</h1>`);
-        S.bets[k] = await askTeam(teamIds(), "ما نبي نراهن");
-      }
+      const reps = teamIds().map(k => ({ ...(members(k).find(p => Secret.seat(p)) || { id: -1 - k, name: T(k).name, team: k }) }));
+      const got = await Secret.collect(reps, p => ({ type: "pick", q: "على مين تراهنون؟", options: [...teamIds().map(j => ({ id: String(j), name: T(j).name })), { id: "-1", name: "ما نبي نراهن" }] }),
+        `<h1>رهان سري</h1>`, 20, { draw: view });
+      S.bets = Object.fromEntries(reps.map(p => [p.team, got[p.id] === undefined ? -1 : +got[p.id]]));
       return "الرهانات تقفلت، وتنكشف بعد اللعبة الجاية";
     } },
   { icon: "star", name: "كل شي أو لا شي", text: "سؤال صعب للأخير. صح: نقاطكم دبل. غلط: تروح نصها.", go: async () => {
@@ -91,7 +89,7 @@ async function surprise() {
 
 /** "مين أكثر واحد…": everyone points, the answer is remembered for the awards */
 async function honesty() {
-  const people = S.people.map(p => ({ name: p.name, k: p.team, id: p.id }));
+  const people = live().map(p => ({ name: p.name, k: p.team, id: p.id }));
   if (people.length < 3) return soloNight() ? undefined : surprise();
   const [cat] = draw("mostcat", Object.keys(CONTENT.mostCats)), [p] = draw("most." + cat, CONTENT.mostCats[cat]);
   await wipe(`${emblem("eye", "huge")}<h1>صراحة</h1>`, "#8f7bff", "atrash", "atrash");

@@ -34,21 +34,17 @@ const BLUFFS = [
 ];
 const plainText = s => s.replace(/[ً-ْـ\s]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/^ال/, "");
 
-/** one liar types alone. Returns their line, or a ready-made fake if they pass */
-async function writeLie(name, item, taken) {
-  while (true) {
-    scene(`<h2>${esc(name)}، اكتب كذبة تنصدّق</h2>${card(`<h2 class="q">${item.q}</h2>`, "question")}<input id="lie" maxlength="28" autocomplete="off" placeholder="اكتب هنا"><p>الصح: <em>${item.a}</em> · لا تكتبه، ولا تكتب شي قريب منه</p>`, "liescreen");
-    const field = $("#lie"); field.focus();
-    field.onkeydown = e => { if (e.key === "Enter") $("#screen .act button")?.click(); };
-    const spare = item.d.filter(x => !taken.includes(plainText(x)));   // none left once others have used them all
-    const ready = await ask([["خلاص ✓", false, "gold"], ...(spare.length ? [["عطني كذبة جاهزة", true, "ghost"]] : [])]);
-    const text = field.value.trim();
-    if (ready) return pickOne(spare);
-    if (!text) toast("اكتب شي أول");
-    else if (plainText(text) === plainText(item.a)) toast("هذا هو الجواب الصح! غيّرها");
-    else if (taken.includes(plainText(text))) toast("أحد كتبها قبلك، غيّرها");
-    else return text;
-  }
+/** everyone who lies types alone, on their phone or on the screen. A missing, true or repeated line gets a ready-made fake */
+async function writeLies(writers, item) {
+  const got = await Secret.collect(writers, () => ({ type: "text", q: item.q.replace("___", "…"), sub: `الصح: ${item.a}. لا تكتبه. اكتب كذبة تنصدّق.` }),
+    `<h1>اكتبوا كذباتكم</h1>${card(`<h2 class="q">${item.q}</h2>`, "question")}`, 45);
+  const taken = [plainText(item.a)];
+  return writers.map(w => {
+    let text = (got[w.id] || "").trim();
+    if (!text || taken.includes(plainText(text))) text = shuffle(item.d).find(x => !taken.includes(plainText(x))) || "ولا شي من هذا";
+    taken.push(plainText(text));
+    return text;
+  });
 }
 /** the truth and the lies, shuffled, with ready-made fakes up to four */
 function ballot(item, lies) {
@@ -75,17 +71,13 @@ async function uncover(item, list, line) {
 }
 
 async function bluffSolo() {
-  const n = S.people.length, liarsPer = Math.max(2, Math.min(n >= 9 ? 4 : 3, n - 2));
+  const n = live().length, liarsPer = Math.max(2, Math.min(n >= 9 ? 4 : 3, n - 2));
   for (let r = 0, total = rounds(3, 5); r < total; r++) {
     const [q] = draw("bluff", BLUFFS.map(b => b.q)), item = BLUFFS.find(b => b.q === q);
     const liars = []; while (liars.length < liarsPer) { const p = nextPerson(); if (!liars.includes(p)) liars.push(p); }
     scene(`${bigNum(r + 1, "سؤال")}<h1>الكذابين هالمرة</h1><div class="results people">${liars.map(p => who(p)).join("")}</div><p>كل واحد يكتب كذبته لحاله، والباقين ما يشوفون</p>`); await go("يلا");
-    const lies = [];
-    for (const p of liars) {
-      scene(`${emblem("closed", "huge")}<h1>الكل يغمّض</h1><h2>إلا <em>${esc(p.name)}</em></h2>`, "dim"); await go("الكل مغمّض");
-      lies.push({ text: await writeLie(p.name, item, lies.map(l => plainText(l.text))), by: p });
-    }
-    const list = ballot(item, lies), voters = S.people.filter(p => !liars.includes(p)), votes = list.map(() => []);
+    const lies = (await writeLies(liars, item)).map((text, i) => ({ text, by: liars[i] }));
+    const list = ballot(item, lies), voters = live().filter(p => !liars.includes(p)), votes = list.map(() => []);
     await showBallot(item, list, "الكذابين ما يصوّتون");
     let left = [...voters];
     for (const [i, o] of list.entries()) {
@@ -113,10 +105,8 @@ async function bluffTeams() {
   for (let r = 0, total = rounds(3, 4); r < total; r++) {
     const [q] = draw("bluff", BLUFFS.map(b => b.q)), item = BLUFFS.find(b => b.q === q), lies = [];
     scene(`${bigNum(r + 1, "سؤال")}<h1>كل فريق يألّف جواب</h1><p>تشاوروا بشويش، وواحد منكم يكتب</p>`); await go("يلا");
-    for (const k of teamIds()) {
-      scene(`${plate(k, "sly")}<h1>دوركم تتفرجون</h1><h2>باقي الفرق يغمّضون</h2>`, "dim"); await go("مغمّضين");
-      lies.push({ text: await writeLie(T(k).name, item, lies.map(l => plainText(l.text))), team: k, by: true });   // team 0 is a team too, so "by" is a flag
-    }
+    const writers = teamIds().map(k => ({ ...(members(k).find(p => Secret.seat(p)) || { id: -1 - k, name: T(k).name, team: k }) }));
+    (await writeLies(writers, item)).forEach((text, k) => lies.push({ text, team: k, by: true }));   // team 0 is a team too, so "by" is a flag
     const list = ballot(item, lies), votes = [];
     await showBallot(item, list, "كل فريق يتفق على رقم. ممنوع تختارون كذبتكم.");
     for (const k of teamIds()) {

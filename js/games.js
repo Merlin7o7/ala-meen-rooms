@@ -10,15 +10,6 @@ const chipsRow = names => `<div class="chipsrow">${names.map(n => `<span>${esc(n
 const bigNum = (n, label) => `<div class="bignum"><b>${AR(n)}</b>${label ? `<small>${label}</small>` : ""}</div>`;
 const rounds = (quick, full) => S.len === "quick" ? quick : full;
 
-/** Only `name` may look. Hidden again on tap or after a few seconds. */
-async function secret(who, html, note = "إلا", name = "") {
-  scene(`${emblem("closed", "huge")}<h1>${who}</h1><h2>${note} <em>${esc(name)}</em></h2>`, "dim");
-  await go("الكل يغمّض");
-  Sound.thud(); scene(`${card(html, "secret")}<p>احفظوها… بتختفي بعد شوي</p>`, "dim");
-  await Promise.race([go("حفظتها، أخفوها"), sleep(7000)]);
-  scene(`${emblem("eye", "huge")}<h1>فتّحوا!</h1>`); Sound.whoosh();
-  await sleep(1100);
-}
 /** 3-2-1 so everyone moves at once */
 async function chant(text) {
   for (const n of [3, 2, 1]) { scene(`<div class="count3">${AR(n)}</div><h2>${text}</h2>`); Sound.thud(); await sleep(750); }
@@ -119,8 +110,9 @@ async function askCard(cell, value, first, options) {
       left = clock.left(); clock.stop(); $("#screen .act")?.remove();
       if (r === "opts") { options[k] = false; showOpts = true; left = Math.max(left, 15); Sound.coin(); continue; }
       if (r === "peek") {
-        if (!turn) { scene(`${emblem("closed", "huge")}<h1>الكل يغمّض!</h1><h2>المضيف بس يشوف</h2>`, "dim"); await go("مغمّضين"); }
-        scene(`<p>الجواب الصح</p><div class="answer">${answer}</div>`, "dim");
+        const hidden = !turn;                        // first try: the other team must not see the answer yet
+        if (hidden) await Secret.peek("الجواب الصح", `<div class="answer">${answer}</div>`);
+        scene(hidden ? `<h1>قالوا الجواب الصح؟</h1>` : `<p>الجواب الصح</p><div class="answer">${answer}</div>`, "dim");
         verdict = await ask([["قالوه ✓", true, "yes"], ["ما قالوه ✗", false, "no"]]);
         continue;
       }
@@ -147,7 +139,8 @@ game({ id: "quiz", name: "أصابع فوق", color: "#4cc3ff", tag: "لوحة �
     // the board is kept in the night, so quitting to the menu or reloading carries on where it stopped
     if (!S.quiz) {
       const full = S.mode === "quiz", teams = S.teams.length;
-      const columns = full ? await chooseSize() : teams === 3 ? 3 : 4, per = full ? 6 : teams === 3 ? 3 : 2;   // in a night: 8 or 9
+      // on the board it is one category, so the night keeps moving
+      const columns = full ? await chooseSize() : S.mode === "mm" ? 1 : teams === 3 ? 3 : 4, per = full ? 6 : S.mode === "mm" ? (teams === 4 ? 4 : 6) : teams === 3 ? 3 : 2;
       const cats = await chooseCats(columns);
       S.quiz = { board: buildBoard(cats, per), options: teamIds().map(() => true), order: ranking().reverse(), total: cardCount(columns, per) };   // whoever is last picks first
       save();
@@ -190,10 +183,7 @@ game({ id: "feud", name: "المجلس قال", color: "#ffd166", tag: "خمّن
         ask(buttons).then(res, rej);
       });
       const flip = i => { open[i] = true; pot += f.answers[i].p; Sound.yes(); };
-      const peek = async () => {
-        scene(`${emblem("closed", "huge")}<h1>الكل يغمّض إلا المضيف</h1>`, "dim"); await go("مغمّضين");
-        scene(`<p>للمضيف بس</p><ol class="peek">${f.answers.map(a => `<li>${a.t}</li>`).join("")}</ol>`, "dim"); await go("حفظتها");
-      };
+      const peek = () => Secret.peek("للمضيف بس", `<ol class="peek">${f.answers.map(a => `<li>${a.t}</li>`).join("")}</ol>`);
       scene(`${bigNum(round + 1, "سؤال")}${last ? "<h1>النقاط دبل!</h1>" : ""}<p>لاعب من كل فريق يتجهز</p>`); await go("كمّلوا");
       await peek();
       scene(`${card(`<h2 class="q">${f.q}</h2>`, "question")}<h1>مين جاوب أول؟</h1>`);
@@ -252,7 +242,7 @@ game({ id: "mandi", name: "المندي", color: "#ff8a3d", tag: "حظ وأعص�
   run: () => runMandi(false) });
 async function runMandi(solo) {
     // who is in the pot: teams, or every player for themselves
-    const E = solo ? S.people.map(p => ({ id: p.id, team: p.team, name: p.name, art: m => hero(p.hero, m), burn: () => {} }))
+    const E = solo ? live().map(p => ({ id: p.id, team: p.team, name: p.name, art: m => hero(p.hero, m), burn: () => {} }))
       : teamIds().map(k => ({ id: k, team: k, name: T(k).name, art: m => mascot(k, m), burn: () => stat(k, "burned") }));
     for (const [round, pot] of draw("pot", POTS, 3).entries()) {
       const stakes = round === 2 ? 2 : 1;
@@ -316,7 +306,7 @@ async function runWhere(solo) {
         while (true) {
           const pts = () => value();
           if (solo) {
-            const open = S.people.filter(p => !out.has(p.id));
+            const open = live().filter(p => !out.has(p.id));
             if (!open.length) break;
             const r = await Promise.race([clock.done.then(() => "end"), ask([["أحد عرفها!", "buzz"], ["اكشفوا الصورة", "end", "ghost"]])]);
             $("#screen .act")?.remove();
@@ -402,7 +392,7 @@ game({ id: "taboo", name: "ولا كلمة", color: "#ff6b8a", tag: "تمثيل 
     for (let i = 0; i < total; i++) {
       const k = order[i % n], who = nextPlayer(k), cat = pickOne(cats), [title] = draw("charades." + cat, CONTENT.charades[cat]);
       scene(`${plate(k, "wow")}<p>الممثل</p><h1>${esc(who)}</h1>`); await go("يلا");
-      await secret(`${esc(T(k).name)} يغمّضون`, `<p>${cat}</p><div class="answer">${title}</div>`, "والممثل بس يشوف:", who);
+      await Secret.show([{ to: [personOf(k, who)], q: "مثّلها · " + cat, word: title }]);
       let left = 90, result = null;
       while (result === null) {
         scene(`${plate(k, "wow")}<h1>ولا كلمة!</h1><h2>${esc(who)} يمثّل · النوع: ${cat}</h2>`);
@@ -417,45 +407,6 @@ game({ id: "taboo", name: "ولا كلمة", color: "#ff6b8a", tag: "تمثيل 
       const s = await timed(15, [["خطفوها ✓", "yes", "yes"], ["غلط ✗", "no", "no"]]);
       scene(`<p>العنوان: ${cat}</p><div class="answer">${title}</div>`); Sound.ooh();
       if (s === "yes") { award({ [thief]: 100 }, title); stat(thief, "steals"); }
-      await go();
-    }
-  } });
-
-/* ═════════ 7. مين الأطرش؟ ═════════ */
-/** up to six players, taken in turn from every team */
-function cast() {
-  const out = [], size = S.teams.reduce((n, t) => n + t.players.length, 0);
-  for (let i = 0; out.length < Math.min(6, size) && i < 60; i++) { const k = i % S.teams.length; if (!T(k).players.length) continue; const name = nextPlayer(k); if (!out.some(p => p.k === k && p.name === name)) out.push({ k, name }); }
-  return out;
-}
-game({ id: "atrash", name: "مين الأطرش؟", color: "#b79bff", tag: "لاعب واحد سؤاله غير",
-  how: { who: "من ٣ لاعبين، ولين ٦ على المسرح.", goal: "اكشفوا اللاعب اللي وصله سؤال غير.", steps: ["لين ٦ لاعبين على المسرح. كل لاعب يشوف سؤاله لحاله.", "كل لاعب يقول جوابه بس، بدون السؤال.", "ينكشف سؤال الأغلبية. تناقشوا، وكل فريق يتهم لاعب."],
-    score: "كشفتوا الأطرش؟ ٢٥٠ نقطة. أغلب الخصوم ما كشفوه؟ لفريقه ٣٠٠.", end: "جولتين.", special: "لا أحد يقول سؤاله قبل ينكشف.",
-    example: ["الأغلبية: «كم فنجال قهوة تشرب؟»", "الأطرش: «كم مرة تفتح جوالك؟»", "الأجوبة: ٢ … ٣ … «خمسين!»", "الكل صوّت عليه."] },
-  minPlayers: 3,
-  async run() {
-    for (let round = 1; round <= 2; round++) {
-      const [pair] = draw("atrash", CONTENT.atrash), flip = rnd(2), main = pair[flip], odd = pair[1 - flip];
-      const stageList = cast(), deaf = pickOne(stageList);
-      scene(`${bigNum(round, "الجولة")}<h1>على المسرح</h1>${chipsRow(stageList.map(p => p.name))}<p>واحد منكم سؤاله غير… وهو ما يدري</p>`); await go("ابدأوا");
-      for (const p of stageList) await secret("الكل يغمّض", `<p>سؤالك:</p><h1>${p === deaf ? odd : main}</h1>`, "إلا", p.name);
-      scene(`<h1>قولوا أجوبتكم بالترتيب</h1>${chipsRow(stageList.map(p => p.name))}<p>الجواب بس، بدون السؤال!</p>`); await go("أجوبتكم");
-      scene(`<p class="kicker">سؤال الأغلبية كان</p>${card(`<h2 class="q">${main}</h2>`, "question")}<p>مين جوابه ما يركب؟</p>`); Sound.sting("atrash"); say("lie");
-      await timed(60, [["صوّتوا", 1]]);
-      const votes = {};
-      for (const k of teamIds()) {
-        const list = stageList.filter(p => p.k !== k).map(p => p.name);
-        if (!list.length) continue;
-        scene(`${plate(k, "sly")}<h1>مين تتهمون؟</h1><p>${card(main)}</p>`);
-        votes[k] = await askName(list);
-      }
-      scene(`<h1>الأطرش هو…</h1>`, "dim"); await drum(1800);
-      scene(`${stamp(esc(deaf.name), "gold")}<p>سؤاله كان: ${odd}</p>`);
-      const rivals = Object.keys(votes).map(Number).filter(k => k !== deaf.k), caught = rivals.filter(k => votes[k] === deaf.name);
-      const pts = Object.fromEntries(caught.map(k => [k, 250]));
-      const escaped = caught.length * 2 <= rivals.length - (rivals.length === 1 ? 0 : 1) && rivals.length > 0 && caught.length < rivals.length;
-      if (escaped) pts[deaf.k] = 300;
-      say(escaped ? "steal" : "right", escaped ? deaf.name : "اللي كشفوه"); award(pts, "مين الأطرش");
       await go();
     }
   } });
@@ -492,7 +443,7 @@ game({ id: "liar", name: "على مين؟!", color: "#5be39a", tag: "صدق ول
     for (let i = 0; i < total; i++) {
       const k = order[i % n], who = nextPlayer(k), [topic] = draw("liar", CONTENT.liar), truth = Math.random() < .5;
       scene(`${plate(k, "sly")}<p>الراوي</p><h1>${esc(who)}</h1>`); await go("يلا");
-      await secret("الكل يغمّض", `<div class="stamp ${truth ? "yes" : "no"}">${truth ? "قول الصدق" : "اكذب!"}</div><h2>${topic}</h2>`, "إلا", who);
+      await Secret.show([{ to: [personOf(k, who)], q: topic, word: truth ? "قول الصدق" : "اكذب!" }]);
       scene(`<p class="kicker">${esc(who)} يحكي</p>${card(`<h2 class="q">${topic}</h2>`, "question")}<p>اسألوه… ولا تصدقونه بسرعة</p>`); say("lie");
       await timed(45, [["خلصت السالفة", 1]]);
       const guess = {};

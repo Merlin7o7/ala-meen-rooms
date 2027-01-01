@@ -10,20 +10,21 @@ const MMC = {
   who: ["مين يقول «خمس دقايق وأوصل» وهو ما طلع من البيت؟", "مين أول واحد ينام في الاستراحة؟", "مين لو صار مليونير ما يعزم أحد؟", "مين يرد على الرسالة بعد ثلاثة أيام؟", "مين يصوّر أكله قبل ما ياكل؟", "مين يضيع والخرايط شغالة؟", "مين يشتري شي ما يحتاجه عشان عليه خصم؟", "مين يقول «آخر حلقة» ويكمّل الموسم؟"],
 };
 const EVENT_INFO = {
-  penalty: ["ركلات الترجيح", "map/stadium", "المسدد والحارس يختارون بالسر. اتجاه مختلف؟ هدف!"],
+  penalty: ["ركلات الترجيح", "map/stadium", "المسدد والحارس، كل واحد يختار اتجاه. اختلفوا؟ هدف!"],
   kafd: ["مزاد كافد", "map/kafd", "زايدوا بصوتكم: كم تقدرون تعدّون؟ الأعلى يعدّ."],
   tower: ["اصعد البرج", "map/jtower", "عدّدوا بصوت عالي. كل جواب صح يطلّع دور."],
   coaster: ["قطار القدية", "map/qiddiya", "أعلى ولا أقل؟ كل صح يزيد الجائزة. غلطة وحدة تطيّرها."],
   dive: ["غوصة اللؤلؤ", "map/resort", "اختاروا العمق بالسر. الأعمق نقاطه أكثر. لو واحد بس غاص فيه، ما ياخذ شي."],
-  stage: ["مسرح البوليفارد", "map/boulevard", "الكلمة على جوالك. مثّلها بدون كلام."],
+  stage: ["مسرح البوليفارد", "map/boulevard", "كلمة سر لك. مثّلها بدون كلام."],
   race: ["الانطلاقة", "map/f1", "جوالك أحمر. صار أخضر؟ اضغط. ضغطت بدري؟ خصم."],
-  hum: ["دندنها", "icons/points", "الأغنية على جوالك. دندنها بدون كلمات."],
+  hum: ["دندنها", "icons/points", "أغنية سر لك. دندنها بدون كلمات."],
   lie: ["كذبة وحقيقتين", "map/maraya", "٣ أشياء عنك: ثنتين صدق، ووحدة كذبة. والباقين يصيدونها."],
   seller: ["البائع", "icons/points", "٢٠ ثانية تبيع لنا شي ما له فايدة. والمجلس يقرر."],
   snap: ["سؤال خاطف", "map/mukaab", "أسرع واحد يضغط، ويجاوب بصوته."],
   who: ["مين فينا؟", "map/line", "صوّتوا بالسر. صاحب أكثر أصوات يدافع عن نفسه!"],
 };
-const NO_PHONE_EVENTS = ["penalty", "kafd", "tower", "coaster", "seller", "snap", "who"];
+/* the buzzer needs every phone; the dive asks everyone in secret, which is too slow on the screen for a big group */
+const eventFits = (ev, players) => ev === "race" ? mmAllPhones() : ev === "dive" ? mmAllPhones() || players <= 6 : true;
 
 /* H = what mamlaka.js gives an event: panel, ask, secret collect, names, audience, the actor and rival */
 const MMEVENTS = {
@@ -33,7 +34,7 @@ const MMEVENTS = {
     const pitch = (k = "m", ball = "spot") => `<div class="mm-goal"><div class="mm-keeper at-${k}">🧤</div><div class="mm-ball at-${ball}">⚽</div></div>`;
     if (H.phones) {
       const picks = await H.collect([a, b], s => ({ type: "pick", q: s.id === a.id ? "دورك: التسديد. وين؟" : "دورك: الحراسة. وين النطة؟", options: dirs }), `<h2>${esc(a.name)} يسدد · ${esc(b.name)} يحرس</h2>${pitch()}`, 12);
-      guesses = await H.collect(H.audience([a, b]), () => ({ type: "pick", q: "هدف ولا صد؟", options: [{ id: "g", name: "هدف" }, { id: "s", name: "صد" }] }), `<h2>المجلس: هدف ولا صد؟</h2>${pitch()}`, 10);
+      guesses = await H.collect(H.audience([a, b]), () => ({ type: "pick", q: "هدف ولا صد؟", options: [{ id: "g", name: "هدف" }, { id: "s", name: "صد" }] }), `<h2>المجلس: هدف ولا صد؟</h2>${pitch()}`, 10, true);
       kick = picks[a.id] || pickOne(dirs).id; keep = picks[b.id] || pickOne(dirs).id;
       H.show(`<h1>على الكورة: ${esc(a.name)}…</h1>${pitch()}`); await drum(1600);
       H.show(`<h1>سدّد!</h1>${pitch("m", "spot")}`); await sleep(250);
@@ -55,8 +56,8 @@ const MMEVENTS = {
     if (who === null) return { money: {} };
     H.show(`<h1>${esc(who.name)}، كم الرقم؟</h1><p>${cat}</p>`);
     const n = await H.ask([3, 5, 7, 10, 12].map(v => [AR(v), v]), "nums");
-    const bets = H.phones ? await H.collect(H.audience([who]), () => ({ type: "pick", q: `${who.name} والتحدي ${n}. تتوقع نجاح؟`, options: [{ id: "y", name: "نجاح" }, { id: "n", name: "ما فيه" }] }), `<h2>${esc(who.name)} والتحدي ${AR(n)}: تتوقعون نجاح؟</h2><p>${cat}</p>`, 8) : {};
-    const count = await H.tally(who, cat, 30, n);
+    const bets = await H.collect(H.audience([who]), () => ({ type: "pick", q: `${who.name} والتحدي ${n}. تتوقع نجاح؟`, options: [{ id: "y", name: "نجاح" }, { id: "n", name: "ما فيه" }] }), `<h2>${esc(who.name)} والتحدي ${AR(n)}: تتوقعون نجاح؟</h2><p>${cat}</p>`, 8, true);
+    const count = await H.tally(who, cat, 20, n);
     const won = count >= n, money = won ? { [who.id]: 60 + n * 30 } : {};
     for (const [id, v] of Object.entries(bets)) if ((v === "y") === won) money[id] = (money[id] || 0) + 60;
     await H.result(`<h1>${won ? "تم التحدي!" : "ما تم التحدي"}</h1><p>${AR(count)} من ${AR(n)}</p>`);
@@ -64,8 +65,8 @@ const MMEVENTS = {
   },
   async tower(H) {
     const { a } = H, cat = H.pick("tower");
-    const bets = H.phones ? await H.collect(H.audience([a]), () => ({ type: "pick", q: `${a.name} وخمسة أدوار: نجاح؟`, options: [{ id: "y", name: "نجاح" }, { id: "n", name: "ما فيه" }] }), `<h2>على البرج: ${esc(a.name)}. المطلوب: ${cat}</h2><p>خمسة أدوار، تتوقعون؟</p>`, 8) : {};
-    const count = await H.tally(a, cat, 30, 8);
+    const bets = await H.collect(H.audience([a]), () => ({ type: "pick", q: `${a.name} وخمسة أدوار: نجاح؟`, options: [{ id: "y", name: "نجاح" }, { id: "n", name: "ما فيه" }] }), `<h2>على البرج: ${esc(a.name)}. المطلوب: ${cat}</h2><p>خمسة أدوار، تتوقعون؟</p>`, 8, true);
+    const count = await H.tally(a, cat, 20, 8);
     const money = { [a.id]: count * 40 };
     for (const [id, v] of Object.entries(bets)) if ((v === "y") === count >= 5) money[id] = (money[id] || 0) + 60;
     await H.result(`<h1>${esc(a.name)}: الدور ${AR(count)}</h1><p>+${AR(count * 40)}</p>`);
@@ -101,7 +102,7 @@ const MMEVENTS = {
     const { a } = H, word = H.pick("stage");
     await H.secret(a, "مثّلها بدون ولا كلمة:", word);
     H.show(`<h1>على المسرح: ${esc(a.name)}</h1><p>تمثيل بدون كلام. والباقين يخمّنون بصوت عالي!</p>`);
-    await H.clock(40, [["خمّنوها!", 1]]);
+    await H.clock(25, [["خمّنوها!", 1]]);
     await H.hide(a);
     H.show(`<h1>${word}</h1><p>مين خمّنها أول؟</p>`);
     const g = await H.askName(H.players.filter(p => p.id !== a.id), "ما أحد");
@@ -125,7 +126,7 @@ const MMEVENTS = {
     const { a } = H, song = H.pick("hum");
     await H.secret(a, "دندنها بدون كلام:", song);
     H.show(`<h1>الدندنة على ${esc(a.name)}…</h1><p>عرفتوها؟ قولوها بصوت عالي.</p>`);
-    await H.clock(30, [["عرفوها!", 1]]);
+    await H.clock(20, [["عرفوها!", 1]]);
     await H.hide(a);
     H.show(`<h1>${song}</h1><p>مين عرفها أول؟</p>`);
     const g = await H.askName(H.players.filter(p => p.id !== a.id), "ما أحد");
@@ -138,7 +139,7 @@ const MMEVENTS = {
     const lie = mine[a.id] || "3";
     H.show(`<h1>${esc(a.name)}، الحين بصوتك!</h1><p>الأولى… الثانية… الثالثة</p>`);
     await H.ask([["خلص الكلام، صوّتوا", 1, "gold"]]);
-    const votes = await H.collect(H.audience([a]), () => ({ type: "pick", q: "أي وحدة الكذبة؟", options: three }), `<h2>أي وحدة الكذبة؟</h2>`, 12);
+    const votes = await H.collect(H.audience([a]), () => ({ type: "pick", q: "أي وحدة الكذبة؟", options: three }), `<h2>أي وحدة الكذبة؟</h2>`, 12, true);
     const money = {};
     let fooled = 0;
     for (const [id, v] of Object.entries(votes)) v === lie ? money[id] = 100 : fooled++;

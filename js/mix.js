@@ -55,6 +55,7 @@ function panelAsk(title, buttons) {
 }
 /** one tap on one player. Resolves with the player, or null for `none` */
 async function pickPlayer(list, title, none) {
+  list = list.filter(p => !p.out);
   const id = await panelAsk(title, [...list.map(p => [chip(p), p.id, "person t" + p.team]), ...(none ? [[none, -1, "ghost none"]] : [])]);
   return id < 0 ? null : S.people[id];
 }
@@ -68,9 +69,9 @@ async function pickPlayers(list, title) {
   }
 }
 /** players take turns in the individual games, teams mixed */
-function nextPerson() { S.pturn ||= 0; return S.people[S.pturn++ % S.people.length]; }
+function nextPerson() { S.pturn ||= 0; return S.people[S.pturn++ % live().length]; }
 const who = (p, mood = "happy", extra = "") => `<div class="who person" style="--c:${color(p.team)}">${hero(p.hero, mood)}<b>${esc(p.name)}</b>${extra}</div>`;
-const turns = (quick, full) => Math.min(S.people.length, rounds(quick, full));
+const turns = (quick, full) => Math.min(live().length, rounds(quick, full));
 const board5 = () => `<ol class="players">${personRank().slice(0, 8).map((p, i) => `<li style="--c:${color(p.team)}"><em>${AR(i + 1)}</em><b>${esc(p.name)}</b><span>${AR(p.score)}</span></li>`).join("")}</ol>`;
 async function winPoints(p, pts, why, head = "كفو!") { scene(`${stamp(head, "yes")}${who(p, "happy", `<i>+${AR(pts)}</i>`)}`); say("right", p.name); soloAward({ [p.id]: pts }, why); await go(); }
 
@@ -97,7 +98,7 @@ async function guessRace(p, word, sec, frame) {
     $("#screen .act")?.remove();
     if (r !== "got") { clock.stop(); return null; }
     const left = clock.left(); clock.pause(true);
-    const q = await pickPlayer(S.people.filter(x => x !== p), "مين أول جواب صح؟", "تراجع");
+    const q = await pickPlayer(live().filter(x => x !== p), "مين أول جواب صح؟", "تراجع");
     if (q) { clock.stop(); return { q, left }; }
     clock.pause(false);
   }
@@ -109,13 +110,13 @@ async function guessed(p, hit, word, why) {
   say("right", hit.q.name); soloAward({ [hit.q.id]: pts, [p.id]: 150 }, why); await go();
 }
 GAMES.draw.solo = { type: "solo",
-  how: { who: "كل دور رسّام واحد، والباقين يتسابقون على التخمين.", goal: "خمّن أول واحد، أو ارسم شي ينعرف بسرعة.", steps: ["الكل يغمّض إلا الرسّام، وهو يشوف الكلمة.", "يرسم على الشاشة بدون كلام ولا حروف ولا أرقام.", "أول واحد يقول الكلمة، المضيف يضغط اسمه."],
+  how: { who: "كل دور رسّام واحد، والباقين يتسابقون على التخمين.", goal: "خمّن أول واحد، أو ارسم شي ينعرف بسرعة.", steps: ["الرسّام بس يشوف الكلمة.", "يرسم على الشاشة بدون كلام ولا حروف ولا أرقام.", "أول واحد يقول الكلمة، المضيف يضغط اسمه."],
     score: "اللي خمّن ٢٠٠ نقطة، وخلال ٢٠ ثانية ٣٠٠. والرسّام ١٥٠.", end: "٤ رسّامين أو ٦.", special: "ما أحد عرفها؟ ولا نقطة لأحد.",
     example: ["دانة تشوف: «ساهر».", "ترسم سيارة وكاميرا تفلّش.", "تركي: «ساهر!»", "تركي ٣٠٠ نقطة، ودانة ١٥٠."] },
   async run() {
     for (let t = 0, n = turns(4, 6); t < n; t++) {
       const p = nextPerson(), [word] = draw("drawing", DRAWINGS);
-      await secret("الكل يغمّض", `<small>ارسمها</small><h1>${word}</h1>`, "إلا الرسّام", p.name);
+      await Secret.show([{ to: [p], q: "ارسمها", word }]);
       const hit = await guessRace(p, word, 60, () => { scene(`<div class="padhead">${who(p, "plain")}<h2>يرسم</h2></div><div class="padwrap"><canvas id="pad" width="1500" height="560"></canvas><div class="pens">${["#120c1c", "#e8344e", "#1f7ae0", "#19a35a", "#ffb000", "#fffdf6"].map((c, i) => `<button data-pen="${c}" class="${i ? "" : "on"}" style="background:${c}">${i === 5 ? "مسح" : ""}</button>`).join("")}<button data-wipe>امسح الكل</button></div></div>`, "drawscreen"); sketchPad(); });
       await guessed(p, hit, word, "ارسمها");
     }
@@ -126,11 +127,11 @@ GAMES.taboo.solo = { type: "solo",
     example: ["يلف يده كأنها كاميرا: «فيلم».", "إصبع واحد: كلمة وحدة.", "يمثّل سفينة تغرق…", "«تيتانيك!»"] },
   async run() {
     const cats = Object.keys(CONTENT.charades);
-    for (let t = 0, n = turns(4, 6); t < n; t++) {
+    for (let t = 0, n = S.mode === "mm" ? 3 : turns(4, 6); t < n; t++) {
       const p = nextPerson(), cat = pickOne(cats), [title] = draw("charades." + cat, CONTENT.charades[cat]);
       scene(`${who(p)}<h1>دورك تمثّل</h1>`); await go("يلا");
-      await secret("الكل يغمّض", `<p>${cat}</p><div class="answer">${title}</div>`, "إلا الممثل:", p.name);
-      const hit = await guessRace(p, title, 75, () => scene(`${who(p, "wow")}<h1>ولا كلمة!</h1><h2>النوع: ${cat}</h2>`));
+      await Secret.show([{ to: [p], q: "مثّلها · " + cat, word: title }]);
+      const hit = await guessRace(p, title, S.mode === "mm" ? 60 : 75, () => scene(`${who(p, "wow")}<h1>ولا كلمة!</h1><h2>النوع: ${cat}</h2>`));
       await guessed(p, hit, title, title);
     }
   } };
@@ -155,7 +156,7 @@ GAMES.ten.solo = { type: "one",
       if (ok) { await winPoints(p, level * 100 * dbl, "عشرة في عشرة"); continue; }
       if (dbl === 2) soloAward({ [p.id]: -100 }, "اختار دبل وما كمّل");
       scene(`${stamp("ما كمّل!", "no")}<h2>مين يخطفها؟ ٥ جديدة في ٧ ثواني</h2><p>${topic}</p>`);
-      const q = await pickPlayer(S.people.filter(x => x !== p), "مين؟", "ما أحد");
+      const q = await pickPlayer(live().filter(x => x !== p), "مين؟", "ما أحد");
       if (!q) continue;
       scene(`${who(q, "plain")}<h1>٥ جديدة</h1><h2>${topic}</h2>`); await go("ابدأوا العد");
       let s = await timed(7, [["خطفها ✓", "yes", "yes"], ["ما قدر ✗", "no", "no"]]);
@@ -172,9 +173,9 @@ GAMES.liar.solo = { type: "one",
     example: ["«أغرب شي أكلته»", "تركي: «جراد بالعسل…»", "أربعة رفعوا: كذب!", "طلعت صدق. تركي ٤٠٠ نقطة."] },
   async run() {
     for (let i = 0, n = turns(3, 5); i < n; i++) {
-      const p = nextPerson(), [topic] = draw("liar", CONTENT.liar), truth = Math.random() < .5, room = S.people.filter(x => x !== p);
+      const p = nextPerson(), [topic] = draw("liar", CONTENT.liar), truth = Math.random() < .5, room = live().filter(x => x !== p);
       scene(`${who(p, "plain")}<h1>الراوي</h1>`); await go("يلا");
-      await secret("الكل يغمّض", `<div class="stamp ${truth ? "yes" : "no"}">${truth ? "قول الصدق" : "اكذب!"}</div><h2>${topic}</h2>`, "إلا", p.name);
+      await Secret.show([{ to: [p], q: topic, word: truth ? "قول الصدق" : "اكذب!" }]);
       scene(`<p class="kicker">${esc(p.name)} يحكي</p>${card(`<h2 class="q">${topic}</h2>`, "question")}<p>اسألوه… ولا تصدقونه بسرعة</p>`); say("lie");
       await timed(45, [["خلصت السالفة", 1]]);
       scene(`<div class="count3">✋</div><h2>شايفها كذب؟ ارفع يدك. المضيف يختار اللي رفعوا.</h2>`);
@@ -184,33 +185,6 @@ GAMES.liar.solo = { type: "one",
       const pts = Object.fromEntries(right.map(x => [x.id, 150])); if (fooled) pts[p.id] = Math.min(600, fooled * 100);
       scene(`${stamp(truth ? "صدق!" : "كذب!", truth ? "yes" : "no")}${who(p, fooled ? "happy" : "sad", `<i>+${AR(pts[p.id] || 0)}</i>`)}<p>${right.length ? `جابوها: ${right.map(x => esc(x.name)).join("، ")} (١٥٠ نقطة لكل واحد)` : "انخدعتوا كلكم!"}</p>`);
       say(fooled ? "steal" : "right", fooled ? p.name : "اللي حققوا"); soloAward(pts, "على مين");
-      await go();
-    }
-  } };
-
-/* ---------- مين الأطرش؟ ---------- */
-GAMES.atrash.solo = { type: "solo",
-  how: { who: "لين ٦ لاعبين على المسرح، والباقين يصوّتون معهم.", goal: "اكشف الأطرش. وإذا أنت الأطرش، لا تنكشف.", steps: ["كل لاعب على المسرح يشوف سؤاله لحاله.", "كل لاعب يقول جوابه بس، بدون السؤال.", "ينكشف سؤال الأغلبية. تناقشوا، وعلى ثلاثة أشّروا على واحد."],
-    score: "أشّرت على الأطرش؟ ٢٠٠ نقطة. أغلبكم غلط؟ للأطرش ٤٠٠.", end: "جولتين.", special: "لا أحد يقول سؤاله قبل ينكشف.",
-    example: ["الأغلبية: «كم فنجال قهوة تشرب؟»", "الأطرش: «كم مرة تفتح جوالك؟»", "الأجوبة: ٢ … ٣ … «خمسين!»", "الكل أشّر عليه."] },
-  async run() {
-    for (let round = 1; round <= 2; round++) {
-      const [pair] = draw("atrash", CONTENT.atrash), flip = rnd(2), main = pair[flip], odd = pair[1 - flip];
-      const stageList = shuffle(S.people).slice(0, 6), deaf = pickOne(stageList);
-      scene(`${bigNum(round, "الجولة")}<h1>على المسرح</h1>${chipsRow(stageList.map(p => p.name))}<p>واحد منكم سؤاله غير… وهو ما يدري</p>`); await go("ابدأوا");
-      for (const p of stageList) await secret("الكل يغمّض", `<p>سؤالك:</p><h1>${p === deaf ? odd : main}</h1>`, "إلا", p.name);
-      scene(`<h1>قولوا أجوبتكم بالترتيب</h1>${chipsRow(stageList.map(p => p.name))}<p>الجواب بس، بدون السؤال!</p>`); await go("أجوبتكم");
-      scene(`<p class="kicker">سؤال الأغلبية كان</p>${card(`<h2 class="q">${main}</h2>`, "question")}<p>مين جوابه ما يركب؟</p>`); Sound.sting("atrash"); say("lie");
-      await timed(60, [["صوّتوا", 1]]);
-      await chant("أشّروا على المتهم");
-      scene(`<h1>الأطرش هو…</h1>`, "dim"); await drum(1800);
-      scene(`${stamp(esc(deaf.name), "gold")}<p>سؤاله كان: ${odd}</p>`); await go("مين أشّر عليه؟");
-      const room = S.people.filter(p => p !== deaf);
-      scene(`<h2>اختاروا اللي أشّروا على ${esc(deaf.name)}</h2>`);
-      const caught = await pickPlayers(room, "مين أشّر صح؟"), escaped = caught.length * 2 < room.length;
-      const pts = Object.fromEntries(caught.map(p => [p.id, 200])); if (escaped) pts[deaf.id] = 400;
-      scene(`${stamp(escaped ? "فلت!" : "انكشف!", escaped ? "no" : "yes")}${who(deaf, escaped ? "happy" : "sad", escaped ? "<i>+٤٠٠</i>" : "")}<p>${caught.length ? `+٢٠٠: ${caught.map(p => esc(p.name)).join("، ")}` : "ما أحد كشفه!"}</p>`);
-      say(escaped ? "steal" : "right", escaped ? deaf.name : "اللي كشفوه"); soloAward(pts, "مين الأطرش");
       await go();
     }
   } };
@@ -225,7 +199,7 @@ GAMES.roast.solo = { type: "duel",
     for (let d = 0; d < rounds(3, 5); d++) {
       const a = nextPerson(); let b = nextPerson();
       // rivals come from different teams when the next in line is a teammate
-      if (b.team === a.team) b = pickOne(S.people.filter(p => p.team !== a.team));
+      if (b.team === a.team) b = pickOne(live().filter(p => p.team !== a.team));
       const f = formats[d % formats.length], F = CONTENT.comedy[f], [q] = draw("comedy." + f, F.list);
       const vs = `<p class="kicker">${f} · ${F.rule}</p>${card(`<h2 class="q">${q}</h2>`, "question")}<div class="versus">${who(a, "plain")}<em>ضد</em>${who(b, "plain")}</div>`;
       scene(vs); Sound.sting("roast"); await timed(15, [["جاهزين", 1]]);

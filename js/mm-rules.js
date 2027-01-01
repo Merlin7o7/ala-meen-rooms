@@ -53,12 +53,13 @@
     const use = (w, item) => { const x = S.wallets[w].items, i = x.indexOf(item); if (i < 0) return false; x.splice(i, 1); return true; };
 
     /* steps come from the order in the quick game: 6, 4, 3, then 2 */
-    function setSteps(order) {
+    function setSteps(order) { setRanks(Object.fromEntries(order.map((id, i) => [id, i + 1]))); }
+    /* ranks from a mini-game: 1st 6 steps, 2nd 4, 3rd 3, everyone else 2. Team mates share a rank */
+    function setRanks(ranks) {
       /* the neighbours help whoever is at the back: the last one gets the most, the bottom half a little */
       if (S.round) { const r = rank(); r.slice(Math.ceil(r.length / 2)).forEach(w => pay(w, w === r.at(-1) ? C.LAST_PAY : C.BEHIND_PAY)); }
       for (const p of S.players) {
-        const at = order.findIndex(id => String(id) === String(p.id));
-        p.base = [6, 4, 3][at] ?? 2;
+        p.base = [6, 4, 3][(ranks[p.id] || 99) - 1] ?? 2;
         if (isLast(key(p)) && p.base < 6) p.base++;
         if (p.jam) { p.base = Math.max(1, p.base - 1); p.jam = false; }
         p.asked = 0;
@@ -221,7 +222,7 @@
       return won;
     }
     const steps = n => S.players.map(p => ({ id: p.id, away: dist(p.node, S.dallah) }));
-    return { S, C, key, W, byId, rank, isLast, isLead, dist, price, cost, setSteps, options, move, buyers, auction, sold, tiles, offer, accept, nextEvent, rivalOf, settle, doTwist, rivalBid, finale, steps, owned, extras, sponsoring };
+    return { S, C, key, W, byId, rank, isLast, isLead, dist, price, cost, setSteps, setRanks, options, move, buyers, auction, sold, tiles, offer, accept, nextEvent, rivalOf, settle, doTwist, rivalBid, finale, steps, owned, extras, sponsoring };
   }
   const api = { Game, C, NAMES, TYPE, MARKS, CORNERS, ITEMS, N };
   if (typeof module !== "undefined") module.exports = api; else root.MM = api;

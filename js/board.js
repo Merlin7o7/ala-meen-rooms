@@ -18,7 +18,7 @@ const perPlayer = () => true;                       // everyone has their own ch
 
 /* ---------- setting up ---------- */
 function newBoard() {
-  const order = S.people.map(p => ({ id: p.id, name: p.name, team: p.team, hero: p.hero, node: "0", events: 0, skip: false, bonus: false, lastBad: false }));
+  const order = live().map(p => ({ id: p.id, name: p.name, team: p.team, hero: p.hero, node: "0", events: 0, skip: false, bonus: false, lastBad: false }));
   S.board = { area: MAP.name, round: 0, pawns: order, spaces: {}, dallah: "12", moves: null, earned: {}, winners: [], phase: "game", double: false, seen: [], actor: null };
   for (const n of Object.values(MAP.nodes)) if (n.mark || ["personal", "duel", "everyone"].includes(n.type))
     S.board.spaces[n.id] = { type: n.type, sid: n.mark || newSurprise(n.type) };

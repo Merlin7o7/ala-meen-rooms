@@ -57,7 +57,7 @@ function giveDallah(p) {
 }
 async function dallahAuction() {
   view(`${emblem("dallah", "huge")}<h1>مزاد الدلّة!</h1><p>دلّة للبيع! زايدوا بصوت عالي. الأعلى ياخذها ويدفع.</p>`); say("twist"); await go("وقّفوا المزاد");
-  const p = await pickPlayer(S.people, "مين أعلى مزايد؟", "ما أحد يبي");
+  const p = await pickPlayer(live(), "مين أعلى مزايد؟", "ما أحد يبي");
   if (!p) { view(`<h1>ما أحد اشترى!</h1>`); await go(); return; }
   const have = S.people[p.id].score, prices = [100, 200, 300, 400, 500, 600, 800, 1000, 1500].filter(v => v <= have);
   if (!prices.length) { view(`<h1>${esc(p.name)}: نقاطكم ما تكفي!</h1><p>البيعة تلغت</p>`); await go(); return; }
@@ -75,9 +75,9 @@ async function dallahQuestion() {
   const out = new Set();
   view(`<p class="kicker">${c.name}</p><div class="panel question"><h2 class="q">${q.q}</h2></div>`, "quizq"); Sound.sting("quiz");
   let win = null;
-  while (!win && out.size < S.people.length) {
+  while (!win && out.size < live().length) {
     if (!await ask([["أحد جاوب!", true], ["ما أحد عرف", false, "ghost"]])) break;
-    const p = await pickPlayer(S.people.filter(x => !out.has(x.id)), "مين؟", "تراجع");
+    const p = await pickPlayer(live().filter(x => !out.has(x.id)), "مين؟", "تراجع");
     if (!p) continue;
     if (await ask([["صح ✓", true, "yes"], ["غلط ✗", false, "no"]])) win = p; else { out.add(p.id); Sound.no(); toast("غلط! ما له إعادة"); }
   }

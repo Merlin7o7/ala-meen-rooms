@@ -40,62 +40,39 @@ function mmScores() {
 /** draw the middle of the board */
 function mmShow(html, { scores = false, active } = {}) {
   mmBoard(active || []);
+  $("#bar").hidden = true; $("#host")?.remove();
   view(`<div class="mm-top">الجولة ${AR(Math.min(MMG.S.round + 1, MMG.S.rounds))} من ${AR(MMG.S.rounds)}</div><div class="mm-mid">${html}${scores ? mmScores() : ""}</div>`, "mm");
 }
-const mmPause = ms => sleep(ms);
-const mmTell = now => tell(now, { game: "mm" });
+let mmPause = ms => sleep(ms);
+const mmTell = now => { if (Room.code) tell(now, { game: "mm" }); };
 async function mmResult(html, ms = 4500) { mmShow(html); await Promise.race([go("يلا"), mmPause(ms)]); $("#screen .act")?.remove(); }
 
-/* ---------- phones ---------- */
+/* ---------- secrets and buzzers ---------- */
 const mmStep = s => `m${MMG.S.round}-${s}-${Date.now().toString(36)}`;
-async function mmSend(people, taskFor, secs, step) {
-  const until = Net.now() + secs * 1000, boxes = {};
-  for (const s of people) (boxes[s.uid] ||= {})[s.seat] = { step, until, secs, ...taskFor(s) };
-  await Promise.all(Object.entries(boxes).map(([uid, v]) => Net.set(Room.path(`inbox/${uid}`), v)));
-  return boxes;
-}
-const mmClear = boxes => Promise.all(Object.keys(boxes).map(uid => Net.remove(Room.path(`inbox/${uid}`))));
-/** ask some players something at once; returns {playerId: answer}. Moves on when all answered or time is up. */
-async function mmCollect(people, taskFor, head, secs = 15) {
-  if (!people.length || !MMG.S.phones) return {};
-  const step = mmStep("c"), boxes = await mmSend(people, taskFor, secs, step);
-  const got = () => Object.fromEntries(people.map(s => [s.id, Room.outbox[s.uid]?.[s.seat]]).filter(([, v]) => v?.step === step).map(([k, v]) => [k, v.v]));
-  mmShow(`${head}<div class="mm-done" id="mmdone"></div>`);
-  const clock = timer(secs);
-  let full; const all = new Promise(r => full = r);
-  const paint = () => {
-    const done = got(), el = $("#mmdone");
-    if (!el) return;
-    el.innerHTML = people.map(s => `<i class="${s.id in done ? "ok" : ""} ${Room.players[s.uid]?.on === false ? "off" : ""}">${esc(s.name)}</i>`).join("");
-    showWaiting(people.filter(s => !(s.id in done)).map(s => s.name));
-    if (people.every(s => s.id in done || !Room.players[s.uid])) full();
-  };
-  Room.changed = paint; paint();
-  await Promise.race([all, clock.done, ask([["كمّلوا بدونهم", 1, "ghost"]])]);
-  $("#screen .act")?.remove(); clock.stop(); Room.changed = null; showWaiting([]);
-  const result = got();
-  await mmClear(boxes);
-  return result;
-}
+const mmAllPhones = () => Secret.phones && mmPeople.every(p => Secret.seat(p));
+/** ask some players at once, on their phones or on the screen. open = not a secret */
+const mmCollect = (people, taskFor, head, secs = 15, open = false) => Secret.collect(people, taskFor, head, secs, { draw: mmShow, open });
 /** a buzzer: every phone turns green at the same moment and reports its own reaction time, so a slow network is fair */
 async function mmBuzz(people, label, head, delay) {
-  const at = Net.now() + (delay ?? 2500 + rnd(3000)), step = mmStep("b"), boxes = await mmSend(people, () => ({ type: "race", q: label, at }), Math.ceil((at - Net.now()) / 1000) + 6, step);
-  const got = () => Object.fromEntries(people.map(s => [s.id, Room.outbox[s.uid]?.[s.seat]]).filter(([, v]) => v?.step === step).map(([k, v]) => [k, v.v === "F" ? "F" : +v.v]));
+  await Secret.clear();
+  const at = Net.now() + (delay ?? 2500 + rnd(3000)), step = mmStep("b"), sends = people.map(p => ({ p, at: Secret.seat(p), task: { type: "race", q: label, at } }));
+  await Secret.put(sends, Math.ceil((at - Net.now()) / 1000) + 6, step);
+  const got = () => Object.fromEntries(sends.map(x => [x.p.id, Room.outbox[x.at.uid]?.[x.at.seat]]).filter(([, v]) => v?.step === step).map(([k, v]) => [k, v.v === "F" ? "F" : +v.v]));
   mmShow(head);
   let full; const all = new Promise(r => full = r);
-  Room.changed = () => { const d = got(); if (people.every(s => s.id in d || !Room.players[s.uid])) full(); };
+  Room.changed = () => { const d = got(); if (sends.every(x => x.p.id in d || !Room.players[x.at.uid])) full(); };
   await Promise.race([all, sleep(at - Net.now() + 6000)]);
   Room.changed = null;
   const result = got();
-  await mmClear(boxes);
+  await Secret.clear();
   return result;
 }
 
 /* ---------- what an event can use ---------- */
 function mmHelpers(a, b) {
-  const S = MMG.S, secrets = {};
+  const S = MMG.S;
   return {
-    a, b, players: S.players.map(p => mmPeople.find(x => x.id === p.id)), phones: S.phones,
+    a, b, players: S.players.map(p => mmPeople.find(x => x.id === p.id)), phones: mmAllPhones(),
     show: mmShow, result: mmResult, ask, collect: mmCollect, buzz: mmBuzz,
     /* everyone who still has a question left this turn, except those in the spotlight */
     audience: not => mmPeople.filter(x => MMG.byId(x.id).asked < 2 && !not.some(n => n.id === x.id)),
@@ -103,8 +80,8 @@ function mmHelpers(a, b) {
     question: () => { const pool = QUIZ.filter(c => c.name !== "أعلام الدول").flatMap(c => c.list).filter(q => !q.img && q.lv < 3); return draw("mm.q", pool)[0]; },
     async askName(list, none) { const v = await ask([...list.map(p => [esc(p.name), p.id, "name"]), ...(none ? [[none, "", "ghost"]] : [])], "names"); return v === "" ? null : list.find(p => p.id === v); },
     async clock(sec, buttons) { await timed(sec, buttons.map(([l, v]) => [l, v, "gold"])); },
-    async secret(p, q, word) { secrets[p.id] = await mmSend([p], () => ({ type: "secret", q, word }), 90, mmStep("s")); },
-    async hide(p) { if (secrets[p.id]) await mmClear(secrets[p.id]); },
+    secret: (p, q, word) => Secret.show([{ to: [p], q, word }], mmShow),
+    hide: () => Secret.clear(),
     /* spoken answers: the host taps each correct one */
     async tally(p, cat, secs, goal) {
       let n = 0;
@@ -127,7 +104,7 @@ const CAST = { host: ["🎙️", "أبو مساعد"], gran: ["👵", "الجد�
 async function mmScene(lines) {
   for (const [who, text] of lines) {
     mmShow(`<div class="mm-scene ${who}"><div class="face">${CAST[who][0]}</div><h2>${CAST[who][1]}</h2><h1>${text}</h1></div>`);
-    Net.uid && MMG.S.phones && mmTell("عيونك على التلفزيون 👀");
+    mmTell("عيونك على التلفزيون 👀");
     const c = await Promise.race([ask([["التالي", 1, "ghost"], ["تخطّوا المشهد", "skip", "ghost"]]), mmPause(5000)]);
     $("#screen .act")?.remove();
     if (c === "skip") break;
@@ -162,55 +139,94 @@ function react(moves, taken) {
   return next?.[1];
 }
 
-/* ---------- one turn ---------- */
-const SIDE_LINE = "أسرع جواب صح يمشي أكثر: ٦، بعدين ٤، بعدين ٣. والباقين خطوتين.";
-async function stepsGame() {
-  const S = MMG.S, q = draw("mm.steps", QUIZ.filter(c => c.name !== "أعلام الدول").flatMap(c => c.list).filter(x => !x.img && x.lv === 1))[0];
-  const opts = shuffle(q.a), people = mmPeople;
-  let order = [];
-  if (S.phones) {
-    const got = await mmCollect(people, () => ({ type: "quiz", q: q.q, options: opts }), `<h2>${SIDE_LINE}</h2><h1>${q.q}</h1>`, 10);
-    order = Object.entries(got).map(([id, v]) => { const [i, ms] = v.split(":").map(Number); return { id, ok: opts[i] === q.a[0], ms }; }).filter(x => x.ok).sort((a, b) => a.ms - b.ms).map(x => x.id);
-  } else {
-    mmShow(`<h2>${SIDE_LINE}</h2><h1>${q.q}</h1><p>المضيف يختار أول ٣ جاوبوا صح</p>`);
-    while (order.length < 3) {
-      const left = people.filter(p => !order.includes(p.id));
-      const v = await ask([...left.map(p => [esc(p.name), p.id, "name"]), ["خلص", "", "ghost"]], "names");
-      if (v === "") break;
-      order.push(v);
-    }
-  }
-  MMG.setSteps(order);
-  mmShow(`<h2>الجواب: ${AR(q.a[0])}</h2><div class="mm-steps">${S.players.slice().sort((a, b) => b.base - a.base).map(p => `<i style="--c:${mmColor(p)}">${esc(p.name)} <b>${AR(p.base)}</b></i>`).join("")}</div>`, { scores: true });
-  await mmPause(3500);
+/* ---------- the next mini-game: three cards, whoever is last picks ---------- */
+const mmAll = () => Object.values(GAMES).filter(g => usable(g) && (S.format !== "solo" || g.solo));
+/** games not played yet, across nights, so nothing repeats until everything suitable has had a turn */
+function mmPool() {
+  let done = store.get("mmPlayed", []), left = mmAll().filter(g => !done.includes(g.id));
+  if (!left.length) { done = []; store.set("mmPlayed", done); left = mmAll(); }
+  return left;
 }
+/** does this card play individually? a mixed night takes turns */
+const mmSide = g => S.format === "solo" || (S.format === "mix" && !!g.solo && (!S.solo.at(-1) || !TEAM_TURNS.includes(g.id)));
+function mmOffer(skip = []) {
+  const prev = S.plan.at(-1), pace = id => PACE[id] || ["", 6];
+  const score = g => Math.random() + (skip.includes(g.id) ? 10 : 0) + (prev && pace(g.id)[0] === pace(prev)[0] ? 2 : 0) + (prev && isLong(prev) && isLong(g.id) ? 1 : 0) + (S.format === "mix" && S.plan.length && mmSide(g) === !!S.solo.at(-1) ? 1.5 : 0);
+  let list = mmPool().map(g => [score(g), g]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  if (list.length < 3) list = [...list, ...shuffle(mmAll().filter(g => !list.includes(g) && g.id !== prev))];
+  return list.slice(0, 3);
+}
+async function mmPick() {
+  const last = mmTeamName(MMG.rank().at(-1));
+  let cards = mmOffer();
+  while (true) {
+    mmShow(`<h2>اللعبة الجاية</h2><h1>${esc(last)} يختار</h1>`);
+    Sound.sting("gold"); mmTell(`${last} يختار اللعبة الجاية`);
+    const id = await ask([...cards.map(g => [`${emblem(g.id)}<b>${g.name}</b><small>${mmSide(g) ? "لك لحالك" : "فرق"} · ${g.tag}</small>`, g.id, "tile deal"]),
+      ["كروت ثانية", "again", "ghost"], ["كل الألعاب", "all", "ghost"]], "mmdeal");
+    if (id === "again") { cards = mmOffer(cards.map(g => g.id)); continue; }
+    if (id === "all") {
+      $("#mmboard")?.remove();
+      view(`<h2>اختاروا اللعبة الجاية</h2>`, "catscreen");
+      const any = await ask([...mmAll().map(g => [`${emblem(g.id)}<b>${g.name}</b><small>${g.tag}</small>`, g.id, "tile"]), ["رجوع", "", "gold wide"]], "cards grid");
+      if (!any) continue;
+      return any;
+    }
+    return id;
+  }
+}
+/** one whole mini-game: title, instructions, play, results. Resolves with everyone's place in it */
+async function mmGame() {
+  S.teams.forEach(t => { t.score = 0; t.shown = 0; t.cards = []; t.armed = t.shield = false; t.streak = 0; });
+  S.people.forEach(p => p.score = 0); S.hist = []; delete S.quiz;
+  S.at = S.plan.length - 1;
+  const id = S.plan[S.at];
+  save(); mmTell("عيونك على التلفزيون 👀");
+  await playRound();
+  await Secret.clear();
+  const row = S.recap.at(-1), solo = row.type !== "team", ranks = {};
+  /* equal results share a place; nobody who scored nothing or less gets a podium */
+  const place = (all, v) => v > 0 ? 1 + all.filter(x => x > v).length : 99;
+  const people = live().map(p => row.people[p.id] || 0);
+  for (const p of live()) ranks[p.id] = solo ? place(people, row.people[p.id] || 0) : place(row.delta, row.delta[p.team] || 0);
+  store.set("mmPlayed", [...new Set([...store.get("mmPlayed", []), id])]);
+  return ranks;
+}
+
+/* ---------- the quick board turn ---------- */
 async function choose() {
-  const S = MMG.S;
-  if (!S.phones) return Object.fromEntries(S.players.map(p => [p.id, "none"]));
-  await mmTeach("choice", "اختيارك السري", "كل جولة تختار من جوالك: خطوتين زيادة، أو نقاط، أو ساهر، أو خطوة.", "الدلّة بعد ٥ خانات، وخطواتك ٤؟ الحل: «خطوة زيادة».");
-  return mmCollect(mmPeople, s => {
+  const S_ = MMG.S;
+  await mmTeach("choice", "اختيارك السري", "كل جولة تختار بالسر: خطوتين زيادة، أو نقاط، أو ساهر، أو خطوة.", "الدلّة بعد ٥ خانات، وخطواتك ٤؟ الحل: «خطوة زيادة».");
+  const task = s => {
     const p = MMG.byId(s.id), w = MMG.W(p);
-    return { type: "menu", q: `خطواتك ${AR(p.base)}`, sub: `عندك ${AR(w.money)} نقطة · دلال ${AR(w.dallah)} · الدلّة بعد ${qty(MMG.dist(p.node, S.dallah) || MM.N, TILES)}، بـ${AR(MMG.price(p))}`,
+    return { type: "menu", q: `خطواتك ${AR(p.base)}`, sub: `عندك ${AR(w.money)} نقطة · دلال ${AR(w.dallah)} · الدلّة بعد ${qty(MMG.dist(p.node, S_.dallah) || MM.N, TILES)}، بـ${AR(MMG.price(p))}`,
       options: MMG.options(p).map(o => ({ id: o.id, name: o.name, note: o.note, tag: `${o.dallah ? "🏆 توصل الدلّة · " : ""}تنزل على: ${o.tile}` })) };
-  }, `<h1>اختاروا من جوالاتكم</h1><p>اختياركم سر لين تتحركون</p>`, 18);
+  };
+  let people = mmPeople.filter(p => Secret.seat(p));
+  const rest = mmPeople.filter(p => !Secret.seat(p));
+  if (rest.length) {
+    /* without a phone, only those who want something other than the points take the eyes-shut turn */
+    mmShow(`<h2>مين يبي يختار بالسر؟</h2><p>الباقين ياخذون ${AR(MM.C.SAVE)} نقطة ويمشون عادي.</p>`);
+    people = [...people, ...await pickPlayers(rest, "مين يبي يختار؟")];
+  }
+  return mmCollect(people, task, `<h1>اختاروا من جوالاتكم</h1><p>اختياركم سر لين تتحركون</p>`, 18);
 }
 async function buy() {
-  const S = MMG.S, list = MMG.buyers();
+  const S_ = MMG.S, list = MMG.buyers();
   if (!list.length) return;
   const who = list.map(p => mmPeople.find(x => x.id === p.id));
   for (const p of list) p.asked = 2;
   if (list.length === 1) {
     const p = list[0], cost = MMG.price(p, p.wasta);
     let yes;
-    if (S.phones) yes = (await mmCollect(who, () => ({ type: "pick", q: `الدلّة بـ${AR(cost)} نقطة، ويبقى لك ${AR(MMG.W(p).money - cost)}. أكثر دلال يفوز بالسهرة. تبي تشتريها؟`, options: [{ id: "y", name: "اشترِ الدلّة" }, { id: "n", name: "لا، نقاطي تبقى معي" }] }), `${emblem("dallah", "huge")}<h1>${esc(p.name)} عند الدلّة!</h1>`, 12))[p.id] === "y";
+    if (Secret.seat(who[0])) yes = (await mmCollect(who, () => ({ type: "pick", q: `الدلّة بـ${AR(cost)} نقطة، ويبقى لك ${AR(MMG.W(p).money - cost)}. أكثر دلال يفوز بالسهرة. تبي تشتريها؟`, options: [{ id: "y", name: "اشترِ الدلّة" }, { id: "n", name: "لا، نقاطي تبقى معي" }] }), `${emblem("dallah", "huge")}<h1>${esc(p.name)} عند الدلّة!</h1>`, 12))[p.id] === "y";
     else { mmShow(`${emblem("dallah", "huge")}<h1>${esc(p.name)} عند الدلّة!</h1><p>تبي تشتريها بـ${AR(cost)} نقطة؟</p>`); yes = await ask([["اشترِ الدلّة", true, "gold"], ["لا", false, "ghost"]]); }
     if (!yes) return;
     MMG.sold(p, cost); Sound.fanfare(); confetti(150);
-    await mmResult(`${emblem("dallah", "huge")}<h1>دلّة لـ${mmWho(MMG.key(p))}!</h1><p>الدلّة الجاية في خانة ثانية، بـ${AR(S.price)} نقطة.</p>`);
+    await mmResult(`${emblem("dallah", "huge")}<h1>دلّة لـ${mmWho(MMG.key(p))}!</h1><p>الدلّة الجاية في خانة ثانية، بـ${AR(S_.price)} نقطة.</p>`);
     return;
   }
-  if (!S.phones) { mmShow(`<h1>مين وصل أول؟</h1>`); const v = await ask([...who.map(p => [esc(p.name), p.id, "name"]), ["ما أحد يبيها", "", "ghost"]], "names"); if (v) { const p = MMG.byId(v); MMG.sold(p, MMG.price(p)); await mmResult(`<h1>دلّة لـ${esc(p.name)}!</h1>`); } return; }
-  await mmTeach("auction", "مزاد بالسر", "وصلها أكثر من لاعب؟ كل لاعب يكتب مبلغه بالسر. الأعلى ياخذ الدلّة.", "نوف ٤٠٠، وسعد ٣٥٠. الدلّة لنوف بـ٤٠٠.");
+  await mmTeach("auction", "مزاد بالسر", "وصلها أكثر من لاعب؟ كل لاعب يختار مبلغه بالسر. الأعلى ياخذ الدلّة.", "نوف ٤٠٠، وسعد ٣٥٠. الدلّة لنوف بـ٤٠٠.");
   const bids = await mmCollect(who, s => { const p = MMG.byId(s.id); return { type: "bid", q: "كم تدفع في الدلّة؟", min: MMG.price(p, p.wasta), max: MMG.W(p).money }; }, `${emblem("dallah", "huge")}<h1>مزاد بالسر!</h1><h2>${list.map(p => esc(p.name)).join(" ضد ")}</h2>`, 15);
   mmShow(`<h1>والفايز…</h1>`); await drum(1500);
   const won = MMG.auction(list, bids);
@@ -218,162 +234,156 @@ async function buy() {
   await mmResult(`<div class="mm-steps">${list.map(p => `<i style="--c:${mmColor(p)}">${esc(p.name)} <b>${+bids[p.id] ? AR(bids[p.id]) : "انسحب"}</b></i>`).join("")}</div><h1>${won ? `الدلّة لـ${esc(MMG.byId(won.id).name)} بـ${AR(won.paid)} نقطة` : "ما أحد اشتراها. تبقى مكانها."}</h1>`);
 }
 async function tileResults() {
-  const res = MMG.tiles(), S = MMG.S;
+  const res = MMG.tiles();
   mmShow(`<h2>وش صار في خاناتكم؟</h2><div class="mm-tiles ${res.length > 8 ? "many" : ""}">${res.map(r => { const p = MMG.byId(r.id), total = r.lines.reduce((n, [, v]) => n + v, 0); return `<div style="--c:${mmColor(p)}"><b>${esc(p.name)}</b><span>${res.length > 8 ? (r.trapped ? "🚨" : "") : r.lines.map(l => l[0]).join(" · ") || "ولا شي"}</span><em class="${total < 0 ? "bad" : ""}">${total > 0 ? "+" : total < 0 ? "−" : ""}${total ? AR(Math.abs(total)) : ""}</em></div>`; }).join("")}</div>`);
-  S.phones && mmTell("شوفوا خانتكم على التلفزيون 👀");
+  mmTell("شوفوا خانتكم على التلفزيون 👀");
   if (res.some(r => r.trapped)) Sound.no(); else Sound.coin();
-  await Promise.race([go("يلا"), mmPause(res.length > 8 ? 9000 : 6000)]); $("#screen .act")?.remove();
+  await Promise.race([go("يلا"), mmPause(res.length > 8 ? 5000 : 3500)]); $("#screen .act")?.remove();
 }
 async function offers() {
-  const S = MMG.S, list = S.players.map(p => ({ p, o: MMG.offer(p) })).filter(x => x.o);
+  const list = MMG.S.players.map(p => ({ p, o: MMG.offer(p) })).filter(x => x.o);
   if (!list.length) return;
-  if (list.some(x => x.o.kind === "sponsor")) await mmTeach("sponsor", "المكان يصير لك", `ادفع ${AR(MM.C.SPONSOR)} نقطة والمكان لك. كل ما وقف عنده غيرك، لك ${AR(MM.C.RENT)}.`, "القدية لك، ووقف عندها ٣: لك ١٨٠ نقطة.");
   const text = o => o.kind === "sponsor" ? `تبي ${MM.NAMES[o.node]} بـ${AR(o.cost)} نقطة؟` : `المترو إلى ${MM.NAMES[o.to]} بـ${AR(o.cost)} نقطة؟`;
   list.forEach(x => x.p.asked = 2);
-  let yes = {};
-  if (S.phones) yes = await mmCollect(list.map(x => mmPeople.find(m => m.id === x.p.id)), s => { const o = list.find(x => x.p.id === s.id).o; return { type: "pick", q: text(o), options: [{ id: "y", name: "إيه، أبيه" }, { id: "n", name: "لا" }] }; }, `<h1>العروض على جوالاتكم</h1><p>${list.map(x => esc(x.p.name)).join("، ")}</p>`, 10);
-  else for (const x of list) { mmShow(`<h1>${esc(x.p.name)}</h1><p>${text(x.o)}</p>`); yes[x.p.id] = await ask([["إيه، أبيه", "y", "gold"], ["لا", "n", "ghost"]]); }
+  const person = x => mmPeople.find(m => m.id === x.p.id);
+  const onPhone = list.filter(x => Secret.seat(person(x))), yes = {};
+  if (onPhone.length) Object.assign(yes, await mmCollect(onPhone.map(person), s => { const o = onPhone.find(x => x.p.id === s.id).o; return { type: "pick", q: text(o), options: [{ id: "y", name: "إيه، أبيه" }, { id: "n", name: "لا" }] }; }, `<h1>العروض على جوالاتكم</h1><p>${onPhone.map(x => esc(x.p.name)).join("، ")}</p>`, 10));
+  for (const x of list.filter(x => !onPhone.includes(x))) { mmShow(`<h1>${esc(x.p.name)}</h1><p>${text(x.o)}</p>`); yes[x.p.id] = await ask([["إيه، أبيه", "y", "gold"], ["لا", "n", "ghost"]]); }
   const done = list.filter(x => yes[x.p.id] === "y" && MMG.accept(x.p, x.o));
   if (done.length) { Sound.coin(); await mmResult(done.map(x => `<h2>${esc(x.p.name)} ${x.o.kind === "sponsor" ? `← المكان: ${MM.NAMES[x.o.node]}` : `← بالمترو إلى ${MM.NAMES[x.o.to]}`}</h2>`).join(""), 3000); }
 }
-async function show_() {
-  const S = MMG.S;
-  /* in no-phones mode only the spoken games can be drawn */
+/** a short bonus event, every second or third round */
+async function mmEvent() {
   let ev = MMG.nextEvent();
-  for (let i = 0; !S.phones && !NO_PHONE_EVENTS.includes(ev.ev) && i < 30; i++) ev = MMG.nextEvent();
+  for (let i = 0; !eventFits(ev.ev, mmPeople.length) && i < 30; i++) ev = MMG.nextEvent();
+  if (!eventFits(ev.ev, mmPeople.length)) return;
   const a = mmPeople.find(p => p.id === ev.id), rp = MMG.rivalOf(MMG.byId(ev.id)), b = rp && mmPeople.find(p => p.id === rp.id);
   const [name, art, how] = EVENT_INFO[ev.ev];
-  mmShow(`<h2>لعبة الجولة · ${esc(a.name)}</h2><img class="mm-art" src="assets/${art}.webp" alt=""><h1>${name}</h1><p>${how}</p>`, { active: [ev.node] });
-  Sound.sting("gold"); S.phones && mmTell(`${name}: ${how}`);
-  await Promise.race([go("يلا"), mmPause(6000)]); $("#screen .act")?.remove();
+  mmShow(`<h2>حدث على اللوحة · ${esc(a.name)}</h2><img class="mm-art" src="assets/${art}.webp" alt=""><h1>${name}</h1><p>${how}</p>`, { active: [ev.node] });
+  Sound.sting("gold"); mmTell(`${name}: ${how}`);
+  await Promise.race([go("يلا"), mmPause(4000)]); $("#screen .act")?.remove();
   const out = await MMEVENTS[ev.ev](mmHelpers(a, b));
-  const taken = MMG.settle(ev, out.money, out.winner);
-  return taken;
+  await Secret.clear();
+  return MMG.settle(ev, out.money, out.winner);
 }
-async function mmTurn() {
-  const S = MMG.S;
-  if (S.round === 2) await mmTeach("rounds3", "الأماكن للبيع", "من الحين، لكم تشترون الأماكن.", "وقفت على مكان فاضي؟ العرض يجيك على جوالك.");
-  await stepsGame();
-  await mmTeach("dallah", "الدلّة", "وصلت خانتها أو عدّيتها؟ لك تشتريها. المتصدر يدفع ٢٠٠ زيادة إذا عنده دلّة. الأخير يدفع ١٥٠ أقل.", `سعرها ${AR(S.price)} نقطة، ويزيد ${AR(MM.C.RAISE)} بعد كل بيعة.`);
-  const choices = await choose();
-  const moves = MMG.move(choices);
+const EVENT_EVERY = () => MMG.S.short ? 2 : 3;
+async function mmTurn(ranks) {
+  const S_ = MMG.S;
+  MMG.setRanks(ranks);
+  mmShow(`<h2>خطواتكم من اللعبة</h2><div class="mm-steps">${S_.players.slice().sort((a, b) => b.base - a.base).map(p => `<i style="--c:${mmColor(p)}">${esc(p.name)} <b>${AR(p.base)}</b></i>`).join("")}</div>`, { scores: true });
+  await Promise.race([go("يلا"), mmPause(3500)]); $("#screen .act")?.remove();
+  const moves = MMG.move(await choose());
   Sound.tone(330, .1, "triangle", .16);
   mmShow(`<h1>تحركوا!</h1><div class="mm-steps">${moves.map(m => { const p = MMG.byId(m.id), c = p.choice; return `<i style="--c:${mmColor(p)}">${esc(p.name)} <b>${AR(m.n)}</b> ${c === "bold" ? "خطوتين زيادة" : c === "save" ? "أخذ النقاط" : c.startsWith("trap") ? "ساهر" : c.startsWith("item") ? "غرض" : ""}</i>`; }).join("")}</div>`, { active: moves.map(m => m.to) });
-  await mmPause(4500);
-  if (Object.keys(S.traps).length) await mmTeach("trap", "الساهر", "«ساهر» يحط كاميرا قدّام لاعب ثاني. لو وقف عندها، يدفع لك.", "لاعب مشى خطواته العادية: صاده الساهر. زاد أو نقص خطوة: نجا.");
+  await mmPause(2500);
   await buy();
   await tileResults();
   await offers();
-  const taken = await show_();
+  const taken = (S_.round + 1) % EVENT_EVERY() === 0 && S_.round + 1 < S_.rounds ? await mmEvent() : null;
   const line = react(moves, taken);
   mmShow(line ? `<div class="mm-scene host"><div class="face">${CAST.host[0]}</div><h1>${line}</h1></div>` : `<h2>الترتيب</h2>`, { scores: true });
-  await Promise.race([go("الجولة الجاية"), mmPause(line ? 6000 : 4000)]); $("#screen .act")?.remove();
+  await Promise.race([go("الجولة الجاية"), mmPause(line ? 3500 : 2500)]); $("#screen .act")?.remove();
 }
 async function mmTwist() {
-  const S = MMG.S, taken = MMG.doTwist();
+  const S_ = MMG.S, taken = MMG.doTwist();
   await mmScene([
     ["host", "لحظة لحظة… وش هاللوحات؟ «قهوة من برهوم»؟!"],
     ["rival", `${taken.map(n => MM.NAMES[n]).join("، و")} صارت حقتي! اللي يوقف فيها يدفع رسوم خدمة… وضريبة فخامة!`],
-    ...(S.borrowed ? [["rival", `و«استلفت» دلّة من ${mmWho(S.borrowed)}. برجّعها… يمكن.`]] : []),
-    ["host", "فوزوا في لعبة المكان، ويرجع لكم. يالله!"],
+    ...(S_.borrowed ? [["rival", `و«استلفت» دلّة من ${mmWho(S_.borrowed)}. برجّعها… يمكن.`]] : []),
+    ["host", "فوزوا في حدث المكان، ويرجع لكم. يالله!"],
   ]);
-  if (!S.short && S.phones) await mmTeach("extras", "المترو والأغراض", "الأغراض من خانات «حظك». والمترو بين الزوايا الأربع.", "معك «قهوة»؟ اختارها، وتمشي خطوتين زيادة.");
 }
 async function mmFinale() {
-  const S = MMG.S, boss = MMG.rivalBid(), wallets = Object.keys(S.wallets);
+  const S_ = MMG.S, boss = MMG.rivalBid(), wallets = Object.keys(S_.wallets);
   await mmScene([
     ["gran", "وصلتوا يا عيالي؟ باقي دلّتين… وبرهوم يبي يزايد."],
     ["rival", `معي ${AR(boss)}. مين يقدر يتعدّاني؟`],
     ["host", `اللي يتعدّى برهوم ياخذ دلّة. والدلّة الثانية ممنوعة على ${mmWho(MMG.rank()[0])}!`],
   ]);
-  let bids = {};
-  if (S.phones) {
-    /* one bidder for each wallet: on a team night, the member who joined first */
-    const bidders = wallets.map(w => mmPeople.find(x => MMG.key(MMG.byId(x.id)) === w));
-    const got = await mmCollect(bidders, s => ({ type: "bid", q: "آخر مزاد: دلّتين", min: 0, max: MMG.W(MMG.byId(s.id)).money }), `<h1>المزاد الأخير</h1><p>برهوم كتب ${AR(boss)}</p>`, 20);
-    for (const s of bidders) bids[MMG.key(MMG.byId(s.id))] = +got[s.id] || 0;
-  } else for (const w of wallets) {
-    if (S.wallets[w].money <= boss) continue;
-    mmShow(`<h1>${mmWho(w)}</h1><p>تزايد بكل نقاطك (${AR(S.wallets[w].money)}) ضد برهوم؟</p>`);
-    if (await ask([["إيه", true, "gold"], ["لا", false, "ghost"]])) bids[w] = S.wallets[w].money;
-  }
+  /* one bidder for each wallet: on a team night, a member with a phone if there is one */
+  const bidders = wallets.map(w => { const mine = mmPeople.filter(x => MMG.key(MMG.byId(x.id)) === w); return mine.find(x => Secret.seat(x)) || mine[0]; }).filter(Boolean);
+  const got = await mmCollect(bidders, s => ({ type: "bid", q: "آخر مزاد: دلّتين", min: 0, max: MMG.W(MMG.byId(s.id)).money }), `<h1>المزاد الأخير</h1><p>برهوم كتب ${AR(boss)}</p>`, 20);
+  const bids = Object.fromEntries(bidders.map(s => [MMG.key(MMG.byId(s.id)), +got[s.id] || 0]));
   mmShow(`<h1>برهوم: ${AR(boss)}… والباقين؟</h1>`); await drum(2000);
   const won = MMG.finale(bids, boss);
   await mmResult(`<h1>${won.length ? won.map(x => `${mmWho(x.w)} +دلّة`).join(" · ") : "ما أحد تعدّى برهوم! ولا دلّة راحت لأحد."}</h1>`, 7000);
 }
+const mins = ms => Math.round(ms / 60000);
 async function mmEnding() {
-  const S = MMG.S, r = MMG.rank(), w = r[0], x = S.wallets[w], star = [...S.players].sort((a, b) => b.stars - a.stars)[0];
+  const S_ = MMG.S, r = MMG.rank(), w = r[0], x = S_.wallets[w], star = [...S_.players].sort((a, b) => b.stars - a.stars)[0];
   await mmScene([
     ["gran", `الوصفة لـ${mmWho(w)}!`],
     ["host", "افتحوها! أنا ما أقدر أتنفس!"],
     ["gran", "٣ حبات هيل، وورقة مكتوب فيها: «لا تطوّلون»."],
-    ["rival", S.wallets[w].dallah > 2 ? "وأنا كنت ببيعها بمية!" : "٣ حبات بس؟ وأنا طبعت عشرة آلاف كيس!"],
+    ["rival", x.dallah > 2 ? "وأنا كنت ببيعها بمية!" : "٣ حبات بس؟ وأنا طبعت عشرة آلاف كيس!"],
   ]);
   confetti(220); Sound.fanfare();
-  mmShow(`<h1>${mmWho(w)}: الفوز بالسهرة!</h1><h2>${AR(x.dallah)} دلال · ${AR(x.money)} نقطة</h2>${S.teams && star ? `<p>نجم الليلة: ${esc(star.name)}</p>` : ""}`, { scores: true });
-  S.phones && mmTell("مبروك للفايز 🏆");
+  if (!S.done) { store.set("hall", [...store.get("hall", []), { k: S_.teams ? +w.slice(1) : mmPeople.find(p => "p" + p.id === w)?.team || 0, team: mmTeamName(w), players: S_.teams ? members(+w.slice(1)).map(p => p.name) : [mmTeamName(w)], score: x.money }].slice(-30)); S.done = true; }
+  S.live = false; save(); $("#menuBtn").hidden = true;
+  mmShow(`<h1>${mmWho(w)}: الفوز بالسهرة!</h1><h2>${AR(x.dallah)} دلال · ${AR(x.money)} نقطة</h2>${S_.teams && star ? `<p>نجم الليلة: ${esc(star.name)}</p>` : ""}<p class="small">وقت الألعاب ${AR(mins(S_.time.game))} دقيقة · وقت اللوحة ${AR(mins(S_.time.board))}</p>`, { scores: true });
+  mmTell("مبروك للفايز 🏆");
 }
 
 /* ---------- a night ---------- */
-const mmSave = () => store.set("mm", MMG && { state: MMG.S, people: mmPeople, code: Room.code });
-function mmLeave() { $("#mmboard")?.remove(); $("#stage").classList.remove("onboard"); peopleButton(false); Room.changed = null; Room.offs.forEach(f => f()); Room.offs = []; Room.code = ""; MMG = null; home(); }
-async function mamlaka() {
+/** people added, renamed, moved or removed on the players screen */
+function mmSync() {
+  if (!S?.mm || !MMG) return;
+  mmPeople = live();
+  const list = MMG.S.players;
+  for (let i = list.length - 1; i >= 0; i--) if (!mmPeople.some(p => p.id === list[i].id)) list.splice(i, 1);
+  for (const p of mmPeople) {
+    let x = list.find(y => y.id === p.id);
+    if (!x) list.push(x = { id: p.id, node: 0, stars: 0, base: 2, jam: false, asked: 0, events: 0 });
+    Object.assign(x, { name: p.name, team: p.team, hero: p.hero });
+    MMG.S.wallets[MMG.key(x)] ||= { money: MM.C.START, dallah: 0, items: [], name: p.name };
+  }
+  const keys = list.map(x => MMG.key(x));
+  for (const w of Object.keys(MMG.S.wallets)) if (!keys.includes(w)) { delete MMG.S.wallets[w]; for (const n in MMG.S.owners) if (MMG.S.owners[n] === w) delete MMG.S.owners[n]; }
+}
+function startMM(short) {
+  Object.assign(S, { mode: "mm", len: "quick", plan: [], solo: [], at: 0, live: true, recap: [], board: null, done: false });
+  mmPeople = live();
+  MMG = MM.Game(mmPeople, { short, teams: S.format === "team", phones: true });
+  S.mm = MMG.S; Object.assign(S.mm, { phase: "pick", ranks: null, time: { game: 0, board: 0 } });
+  save(); mmRun(true);
+}
+async function mmRun(opening) {
   const mine = ++token;
-  S = null; $("#menuBtn").hidden = true; paintBar(); setStage("home");
+  $("#menuBtn").hidden = false; paintBar(); setStage("home");
+  mmPeople = live();
+  MMG = MM.Game(mmPeople, { state: S.mm }); mmSync();
+  const M = MMG.S;
+  let mark = Date.now(), seg = "board";
+  const clockTo = next => { M.time[seg] += Date.now() - mark; mark = Date.now(); seg = next; };
   try {
-    const saved = store.get("mm", null);
-    view(`<h1>لوحة المملكة</h1><p>دلّة الجدّة: اجمعوا أكثر دلال. الجائزة: وصفة القهوة السرية.</p>`, "slide");
-    const mode = await ask([...(saved ? [["كمّلوا السهرة", "resume"]] : []), ["العبوا بالجوالات", "phones", saved ? "" : "gold"], ["العبوا بدون جوالات", "plain", "ghost"], ["ارجعوا للبداية", "home", "ghost"]]);
-    if (mode === "home") return mmLeave();
-    const resume = mode === "resume";
-    const phones = resume ? saved.state.phones : mode === "phones";
-    if (phones) {
-      if (!Net.ready()) { view(`<h1>الغرف مو جاهزة</h1>`); await go("رجوع"); return mmLeave(); }
-      view(`<h1>نجهّز الغرفة…</h1>`);
-      await openRoom(); peopleButton(true); mmTell("وصلت ✓ عيونك على التلفزيون");
-    }
-    if (resume) {
-      mmPeople = saved.people; MMG = MM.Game(mmPeople, saved.state.teams ? { teams: true, state: saved.state } : { state: saved.state });
-    } else {
-      view(`<h1>كم تبون تطوّل السهرة؟</h1><p>قصيرة: ٦ جولات. كاملة: ١٥ جولة.</p>`, "slide");
-      const short = await ask([["سهرة قصيرة", true, "gold"], ["سهرة كاملة", false]]);
-      let teams = false;
-      if (phones) {
-        const ok = await lobby(2, "اللوحة تبي لاعبين على الأقل"); if (!ok) return mmLeave();
-        const list = seats();
-        view(`<h1>كل لاعب لحاله، ولا فريقين؟</h1><p>${list.length > 12 ? "أنتم كثار، والفرق أمتع" : ""}</p>`, "slide");
-        teams = await ask([["كل لاعب لحاله", false, list.length > 12 ? "" : "gold"], ["فريقين", true, list.length > 12 ? "gold" : ""]]);
-        mmPeople = list.map((s, i) => ({ id: s.sid, uid: s.uid, seat: s.seat, name: s.name, hero: s.hero, team: i % 2 }));
-        if (teams) { view(`<h1>الفريقين</h1>${[0, 1].map(k => `<h2 style="color:${MASCOTS[k].color}">${MASCOTS[k].team}: ${mmPeople.filter(p => p.team === k).map(p => esc(p.name)).join("، ")}</h2>`).join("")}`, "slide"); await go("يلا"); }
-      } else {
-        view(`<h1>كم لاعب؟</h1>`, "slide");
-        const n = await ask([2, 3, 4, 5, 6, 7, 8].map(v => [AR(v), v]), "nums");
-        mmPeople = NAMES.slice(0, n).map((name, i) => ({ id: "n" + i, name, hero: i, team: i % 2 }));
-        view(`<h1>كل لاعب ياخذ اسم من هذي</h1><h2>${mmPeople.map(p => p.name).join("، ")}</h2>`, "slide"); await go("يلا");
-      }
-      MMG = MM.Game(mmPeople, { short, teams, phones });
-      view("", "mm");
+    if (opening) {
       await mmScene([
         ["host", "يا هلا بالمجلس! صافرة البداية… وأنا أعصابي تعبانة!"],
         ["gran", "يا عيالي، وصفة قهوتي لصاحب أكثر دلال."],
         ["rival", "وصفة؟ حلو! الفنجال بـ٤٥، والكيس الورقي علينا."],
       ]);
-      mmSave();
+      await mmTeach("how", "كيف تمشي السهرة؟", "كل جولة لعبة كاملة، وترتيبكم فيها خطواتكم. عدّيت خانة الدلّة؟ اشترِها. أكثر دلال يفوز.", "الأول ٦ خطوات، والثاني ٤، والثالث ٣، والباقين خطوتين.");
     }
-    while (MMG.S.round < MMG.S.rounds) {
-      if (MMG.S.round === MMG.S.twist && !MMG.S.seen.twist) { MMG.S.seen.twist = 1; await mmTwist(); mmSave(); }
-      await mmTurn();
-      MMG.S.round++; mmSave();
+    while (M.round < M.rounds) {
+      if (M.round === M.twist && !M.seen.twist) { M.seen.twist = 1; await mmTwist(); save(); }
+      if (M.phase === "pick") {
+        const id = await mmPick(), side = mmSide(GAMES[id]);
+        S.plan.push(id); S.solo.push(side); M.phase = "game"; save();
+      }
+      if (M.phase === "game") {
+        clockTo("game"); M.ranks = await mmGame(); clockTo("board");
+        M.phase = "turn"; save();
+      }
+      await mmTurn(M.ranks);
+      M.round++; M.phase = "pick"; clockTo("board"); save();
     }
     await mmFinale();
-    store.set("mm", null);
-    await mmEnding();
-    const again = await ask([["سهرة ثانية", true], ["ارجعوا للبداية", false, "ghost"]]);
-    if (again) { $("#mmboard")?.remove(); return mamlaka(); }
-    mmLeave();
+    await mmEnding(); clockTo("board");
+    if (await ask([["سهرة ثانية", true], ["ارجعوا للبداية", false, "ghost"]])) { sameFaces(); return night(); }
+    home();
   } catch (e) {
     if (e instanceof Quit || mine !== token) return;
     console.error(e); view(`<h1>صار خطأ</h1><p dir="ltr">${esc(e.message)}</p><p>سهرتكم محفوظة من أول الجولة</p>`);
-    await go("رجوع"); mmLeave();
+    await go("ارجعوا للبداية"); home();
   }
 }

@@ -94,8 +94,8 @@ const nextPlayer = k => { const t = T(k); if (!t.players.length) return t.name; 
 
 /* ---------- players: everyone has their own score, beside their team's ---------- */
 const soloNight = () => S.format === "solo";                    // individual only: no team winner
-const members = k => S.people.filter(p => p.team === k);
-const personRank = () => [...S.people].sort((a, b) => (b.dallah || 0) - (a.dallah || 0) || b.score - a.score);
+const members = k => live().filter(p => p.team === k);
+const personRank = () => [...live()].sort((a, b) => (b.dallah || 0) - (a.dallah || 0) || b.score - a.score);
 function credit(p, v, got) { const d = Math.max(v, -p.score); if (d) { p.score += d; got[p.id] = (got[p.id] || 0) + d; } return d; }
 /** a team's points, won or lost, count for every member. Capped, so a team betting its whole total on the last
     question can't decide the individual title by itself */
@@ -117,7 +117,7 @@ function soloAward(points, why = "") {
 }
 
 /* ---------- stage ---------- */
-function setStage(k) { hideBoard(); const e = $("#set"); if (e.dataset.k !== k) { e.dataset.k = k; e.innerHTML = stageSet(k); } }
+function setStage(k) { hideBoard(); $("#mmboard")?.remove(); const e = $("#set"); if (e.dataset.k !== k) { e.dataset.k = k; e.innerHTML = stageSet(k); } }
 function view(html, cls = "") {
   const s = $("#screen");
   s.className = cls; s.innerHTML = html;
