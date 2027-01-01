@@ -24,3 +24,7 @@ input.code{letter-spacing:8px;text-transform:uppercase}
 #host details p{display:flex;justify-content:space-between;align-items:center;padding:4px 0}#host details button{font:400 18px Plex;border-radius:10px;padding:2px 14px;border:0;background:var(--red);color:#fff}
 #rules{position:fixed;inset:0;background:#140c3a;overflow:auto;padding:24px 18px;text-align:right;display:flex;flex-direction:column;gap:14px}
 #rules h2{text-align:center}#rules ol{padding-inline-start:24px}
+
+.sub{font-size:17px;opacity:.85}.btn.opt{display:flex;flex-direction:column;line-height:1.3;padding:8px 10px}.btn.opt b{font:400 28px Lalezar}.btn.opt span{font:400 15px Plex}.btn.opt em{font:700 14px Plex;font-style:normal;opacity:.75}
+.bid{display:flex;align-items:center;justify-content:center;gap:20px;width:100%}.bid b{font:400 56px Lalezar;min-width:130px}.bid button{width:72px;height:72px;border-radius:50%;border:0;background:var(--cream);color:var(--ink);font:400 44px Lalezar}
+.lamp{width:240px;height:240px;border-radius:50%;border:10px solid #120c1c;background:var(--red);color:#fff;font:400 44px Lalezar;touch-action:manipulation}.lamp.green{background:var(--green);color:#120c1c}

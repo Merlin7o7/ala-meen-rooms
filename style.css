@@ -584,3 +584,48 @@ ol.big li:nth-child(2){animation-delay:.25s}ol.big li:nth-child(3){animation-del
 .ranks li{display:flex;align-items:center;gap:18px;background:rgba(14,8,30,.9);border-radius:18px;padding:0 26px;font:400 44px Lalezar}
 .ranks .hero{width:46px;height:68px}.ranks i{font-style:normal;font-size:32px;color:var(--green);margin-inline-start:auto}.ranks span{min-width:130px;text-align:left;color:var(--gold)}
 .ranks.two li{font-size:34px}.ranks.two .hero{width:38px;height:54px}.ranks.two i{font-size:24px}
+
+/* ---------- لوحة المملكة (new board) ---------- */
+#mmboard{position:absolute;inset:0;background:#1d2456;z-index:0}
+.mmtile{position:absolute;width:213.4px;height:216px;border:4px solid #0d1030;background:radial-gradient(circle at 40% 30%,#fff,color-mix(in srgb,var(--c) 38%,#fff) 75%);box-shadow:inset 0 0 0 7px var(--c);overflow:hidden;color:#120c1c}
+.mmtile>img{position:absolute;left:45px;top:8px;width:124px;height:110px;object-fit:contain;opacity:.95}
+.mmtile .tname{position:absolute;left:0;right:0;bottom:0;height:46px;background:var(--c);font:400 36px/42px Lalezar,Plex;text-align:center;white-space:nowrap;color:#120c1c;z-index:2}
+.mmtile em{position:absolute;top:8px;right:8px;background:var(--c,#222);color:#fff;font:400 20px/26px Lalezar;font-style:normal;padding:0 8px;border-radius:8px;border:2px solid #120c1c;z-index:3}
+.mmtile em.rival{background:#120c1c;color:#ffc933}.mmtile u{position:absolute;top:36px;right:8px;font-size:36px;text-decoration:none;z-index:3}
+.mmtile.now{box-shadow:inset 0 0 0 14px #fff,inset 0 0 40px 18px var(--c)}
+.mm-dallah{position:absolute;left:4px;top:4px;width:72px;z-index:3;text-align:center}.mm-dallah svg{width:72px;height:72px}.mm-dallah b{display:block;font:400 26px/28px Lalezar;background:#120c1c;color:#ffc933;border-radius:8px}
+.mmtile .crew{position:absolute;left:0;right:0;bottom:46px;display:flex;justify-content:center;align-items:flex-end;z-index:2}
+.mmtile .crew span{display:flex;flex-direction:column;align-items:center;width:50px;margin:0}.mmtile .crew .hero{width:48px;height:72px}
+.mmtile .crew.n1 span,.mmtile .crew.n2 span{width:90px}.mmtile .crew.n1 .hero,.mmtile .crew.n2 .hero{width:74px;height:104px}
+.mmtile .crew i{font:400 26px/28px Lalezar;font-style:normal;background:var(--c);color:#120c1c;border:2px solid #120c1c;border-radius:7px;max-width:100%;overflow:hidden;white-space:nowrap;padding:0 3px}
+.mmtile .crew .more{width:44px;font:400 30px Lalezar;background:#120c1c;color:#fff;border-radius:10px;justify-content:center}
+#screen.mm{position:absolute;left:222px;top:224px;width:1476px;height:632px;right:auto;bottom:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px 20px;overflow:hidden;text-align:center;z-index:1}
+.mm-top{position:absolute;top:4px;right:16px;font:400 30px Lalezar;color:#ffc933}
+.mm-mid{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:100%}.mm-mid>*{flex-shrink:0}
+#screen.mm h1{font:400 74px/1.25 Lalezar;margin:0}#screen.mm h2{font:400 52px/1.3 Lalezar;margin:0;color:#ffc933}#screen.mm p{font-size:42px;margin:0;line-height:1.4}
+#screen.mm .eg{background:#fff6e0;color:#120c1c;border-radius:16px;padding:4px 22px}
+#screen.mm .bad{color:#ff8a96}
+#screen.mm .act{margin-top:4px;gap:16px}#screen.mm .act button{font-size:46px;min-width:0;padding:4px 28px;width:auto;min-height:0;height:auto}
+#screen.mm .act.names button.name{min-width:150px;font-size:34px}#screen.mm .act.nums button{width:110px;font-size:54px;height:90px}
+#screen.mm .ring{position:absolute;left:16px;top:8px;transform:scale(.7);transform-origin:top left}
+.mm-score{width:100%}.mm-score ol{list-style:none;display:flex;flex-wrap:wrap;gap:12px;justify-content:center;padding:0;margin:0}
+.mm-score li{background:#251a5e;border-radius:16px;padding:6px 22px;display:flex;gap:14px;align-items:center;font:400 46px Lalezar}
+.mm-score li span{display:flex;align-items:center;color:#ffc933}.mm-score li .emblem{width:44px;height:44px}.mm-score li small{font-size:36px;opacity:.75}
+.mm-score p{font-size:36px!important;opacity:.9;margin-top:6px!important}
+.mm-done,.mm-steps{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:1300px}
+.mm-done i,.mm-steps i{font:400 44px Lalezar;font-style:normal;padding:0 18px;border-radius:14px;background:#251a5e;border:3px solid var(--c,#5a4bb0)}
+.mm-done i.ok{background:#2fd673;color:#120c1c}.mm-done i.off{opacity:.35}
+.mm-steps b{color:#ffc933;font-weight:400;font-size:56px}
+.mm-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:1400px}.mm-tiles>div{display:flex;gap:14px;align-items:center;background:#251a5e;border-radius:14px;border-right:10px solid var(--c);padding:2px 16px;font:400 40px Lalezar;text-align:right}
+.mm-tiles span{flex:1;font:700 30px Plex;opacity:.85}.mm-tiles em{font-style:normal;color:#6ee7a0}.mm-tiles.many{grid-template-columns:repeat(4,1fr);gap:10px}.mm-tiles.many>div{font-size:42px;padding:6px 12px}.mm-tiles.many span{font-size:34px;text-align:left}
+.mm-scene .face{font-size:150px;line-height:1.1}.mm-scene h1{max-width:1200px}.mm-scene.rival h2{color:#ff8a96!important}
+.mm-card{font:400 150px/1.1 Lalezar;background:#fff6e0;color:#120c1c;border-radius:24px;padding:0 60px;border:8px solid #ffc933}
+.mm-art{height:200px;object-fit:contain}
+.mm-goal{position:relative;width:620px;height:260px;border:12px solid #fff;border-bottom:0;background:#1c6b45;border-radius:8px 8px 0 0}
+.mm-keeper,.mm-ball{position:absolute;font-size:96px;transition:all .55s ease-out;line-height:1}
+.mm-keeper{top:50px;left:262px}.mm-keeper.at-r{left:470px}.mm-keeper.at-l{left:40px}
+.mm-ball{top:170px;left:265px;font-size:80px}.mm-ball.at-r{left:490px;top:40px}.mm-ball.at-l{left:50px;top:40px}.mm-ball.at-m{left:270px;top:20px}
+.mm-sea{display:flex;flex-direction:column;gap:8px;width:900px}.mm-sea>div{display:flex;justify-content:space-between;gap:20px;font:400 40px Lalezar;border-radius:14px;padding:6px 24px;background:#1d7fa6}
+.mm-sea>div:nth-child(2){background:#14607f}.mm-sea>div:nth-child(3){background:#0c405c}.mm-sea>div.bad{background:#8b1e34}.mm-sea span{font:700 30px Plex}
+#stage:has(#mmboard) #peopleBtn{bottom:232px;right:232px;width:118px;font-size:30px;border-width:3px}#stage:has(#mmboard) #peopleBtn small{font-size:26px}
+.mm-scene .face{font-size:130px!important}

@@ -94,7 +94,7 @@ function peopleButton(show) {
 
 /* ---------- lobby ---------- */
 function qr(text) { const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); }
-async function lobby() {
+async function lobby(min = 3, need = "مين الأطرش يبي ثلاثة على الأقل") {
   setStage("home");
   view(`<h1>ادخلوا بجوالاتكم</h1><div class="lobby"><div class="qr">${qr(PLAY_URL())}</div><div>
     <p>صوّروا المربع بكاميرا الجوال</p><div class="code" dir="ltr">${Room.code}</div><h2 id="count"></h2></div></div><div class="chips" id="chips"></div>
@@ -110,8 +110,8 @@ async function lobby() {
   while (true) {
     const c = await ask([["يلا نبدأ", "go"], ["الرئيسية", "home", "ghost"]]);
     if (c === "home") return false;
-    if (seats().length >= 3) { Room.changed = null; return true; }
-    toast("مين الأطرش يبي ثلاثة على الأقل");
+    if (seats().length >= min) { Room.changed = null; return true; }
+    toast(need);
   }
 }
 

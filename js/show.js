@@ -19,9 +19,10 @@ function home() {
   const resume = saved && saved.v === 4 && saved.live && saved.plan.every(id => GAMES[id]) && saved.at <= saved.plan.length;
   view(`<div class="logo"><b data-t="على مين؟!">على مين؟!</b><small>ليلة المسرح في مجلسكم</small></div>
     <div class="parade">${MASCOTS.map((m, k) => `<div style="--d:${k * .18}s">${mascot(k, ["happy", "sly", "wow", "happy"][k])}<span style="--c:${m.color}">${m.team}</span></div>`).join("")}</div>`, "home");
-  ask([...(resume ? [["كمّلوا السهرة", "resume"]] : []), ["العبوا بالجوالات", "phones", resume ? "" : "gold"], ["بدون جوالات", "new", "ghost"], ...(hall.length ? [["سجل الأبطال", "hall", "ghost"]] : []), ["الصور ومصادرها", "credits", "ghost"]]).then(c => {
+  ask([...(resume ? [["كمّلوا السهرة", "resume"]] : []), ["لوحة المملكة", "mm", resume ? "" : "gold"], ["مين الأطرش", "phones", "ghost"], ["بدون جوالات", "new", "ghost"], ...(hall.length ? [["سجل الأبطال", "hall", "ghost"]] : []), ["الصور ومصادرها", "credits", "ghost"]]).then(c => {
     Sound.unlock(); keepAwake();
     if (c === "phones") return phonesNight();
+    if (c === "mm") return mamlaka();
     if (c === "resume") { S = saved; $("#menuBtn").hidden = false; return run(); }
     if (c === "hall") return hallOfFame();
     if (c === "credits") return credits();

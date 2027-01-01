@@ -15,6 +15,8 @@ const RULES = `<h2>مين الأطرش؟</h2><p><b>الهدف:</b> واحد جا
 <p><b>لو سؤالك غير سؤال التلفزيون فأنت الأطرش:</b> اشرح جوابك كأنه لسؤالهم، وصوّت على غيرك.</p>
 <p><b>النقاط:</b> تصوّت على الأطرش صح +٢٠٠. كنت الأطرش وصوّت عليك أقل من النص +٣٠٠. ما فيه خصم.</p>`;
 
+const BOARD_RULES = `<h2>لوحة المملكة</h2><p><b>الهدف:</b> أكثر دلال في آخر الليلة. الفلوس تفصل لو تعادلتوا.</p>
+<ol><li>سؤال سريع: الأسرع يمشي أكثر (٦ ثم ٤ ثم ٣، والباقين ٢).</li><li>تختار بالسر: غامر، وفّر، عطّل، أو اضبط خطوتك.</li><li>وصلت الدلّة أو مرّيت عليها: تقدر تشتريها. لو وصلها أكثر من واحد: مزاد سري.</li><li>من الجولة ٣: ترعى المعالم وتكسب كل ما وقف عندها غيرك.</li><li>بعد المفاجأة بالسهرة الكاملة: مترو وأغراض.</li></ol>`;
 function show(html) { if (html !== drawn) { drawn = html; $("#main").innerHTML = html; return true; } return false; }
 
 /* ---------- joining ---------- */
@@ -75,7 +77,7 @@ function sameVersion() {
 function header() {
   const names = Object.values(me?.seats || {});
   $("#head").innerHTML = names.length ? `${hero(names[0].hero, "happy")}<b>${names.map(s => esc(s.name)).join(" و")}</b><span dir="ltr">${code}</span><button id="help" aria-label="الشرح">؟</button>` : "";
-  const h = $("#help"); if (h) h.onclick = () => { $("#rules").innerHTML = `${RULES}<button class="btn" id="close">رجعني للعبة</button>`; $("#rules").hidden = false; $("#close").onclick = () => $("#rules").hidden = true; };
+  const h = $("#help"); if (h) h.onclick = () => { $("#rules").innerHTML = `${screen_.game === "mm" ? BOARD_RULES : RULES}<button class="btn" id="close">رجعني للعبة</button>`; $("#rules").hidden = false; $("#close").onclick = () => $("#rules").hidden = true; };
 }
 
 function banner() {
@@ -109,7 +111,29 @@ function paint() {
       const go = () => { const v = $("#ans").value.trim(); v ? send(v) : $(".err").textContent = "اكتب جواب"; };
       $("#send").onclick = go; $("#ans").onkeydown = e => { if (e.key === "Enter") go(); };
     }
-  } else if (show(`${clock}<h2>${esc(task.q)} صوّت بالسر</h2>${(task.options || []).map(o => `<button class="btn" data-v="${esc(o.id)}">${esc(o.name)}</button>`).join("")}<p class="err"></p>`)) {
+  } else if (task.type === "menu") {
+    if (show(`${clock}<h1>${esc(task.q)}</h1><p class="sub">${esc(task.sub)}</p>${task.options.map(o => `<button class="btn opt" data-v="${esc(o.id)}"><b>${esc(o.name)}</b><span>${AR(esc(o.note))}</span><em>${esc(o.tag)}</em></button>`).join("")}<p class="err"></p>`))
+      document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => send(b.dataset.v));
+  } else if (task.type === "quiz") {
+    if (show(`${clock}<h2>الأسرع يمشي أكثر</h2><div class="q">${esc(task.q)}</div>${task.options.map((o, i) => `<button class="btn" data-v="${i}">${esc(o)}</button>`).join("")}<p class="err"></p>`))
+      document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => send(`${b.dataset.v}:${Math.max(0, Math.round(Net.now() - (task.until - task.secs * 1000)))}`));
+  } else if (task.type === "bid") {
+    if (show(`${clock}<h1>${esc(task.q)}</h1><p class="sub">معك ${AR(task.max)}${task.min ? ` · أقل مبلغ ${AR(task.min)}` : ""}</p><div class="bid"><button data-d="-50">−</button><b id="amt"></b><button data-d="50">+</button></div><button class="btn" id="send">زايد</button><button class="btn ghost" id="pass">ما أبيها</button><p class="err"></p>`)) {
+      let v = Math.min(task.min || 0, task.max);
+      const paintAmt = () => $("#amt").textContent = AR(v);
+      document.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { v = Math.max(task.min || 0, Math.min(task.max, v + +b.dataset.d)); paintAmt(); });
+      $("#send").onclick = () => send(String(v)); $("#pass").onclick = () => send("0"); paintAmt();
+    }
+  } else if (task.type === "race") {
+    if (show(`<h2>${esc(task.q)}</h2><button class="lamp" id="lamp">انتظر</button><p class="err"></p>`)) {
+      const lamp = $("#lamp"), light = setInterval(() => { if (!lamp.isConnected) return clearInterval(light); if (Net.now() >= task.at) { lamp.classList.add("green"); lamp.textContent = "اضغط!"; clearInterval(light); } }, 16);
+      lamp.onpointerdown = () => { const ms = Math.round(Net.now() - task.at); lamp.onpointerdown = null; send(ms < 0 ? "F" : String(ms)); };
+    }
+    return;
+  } else if (task.type === "secret") {
+    show(`<h2>${esc(task.q)}</h2><div class="q">${esc(task.word)}</div><p>لا أحد يشوف جوالك</p>`);
+    return;
+  } else if (show(`${clock}<h2>${esc(task.q)}</h2>${(task.options || []).map(o => `<button class="btn" data-v="${esc(o.id)}">${esc(o.name)}</button>`).join("")}<p class="err"></p>`)) {
     document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => send(b.dataset.v));
   }
   tick();
