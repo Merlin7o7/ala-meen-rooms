@@ -1,0 +1,16 @@
+{
+  "name": "على مين؟! — ليلة المسرح",
+  "short_name": "على مين (تجربة)",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#120c1c",
+  "theme_color": "#120c1c",
+  "icons": [
+    { "src": "assets/app/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/app/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
