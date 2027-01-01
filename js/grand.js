@@ -4,7 +4,7 @@
 const GRAND_ROUNDS = 15, EVENT_ROUNDS = [4, 9];                   // zero-based: rounds 5 and 10
 /** kind: two of a kind never follow each other. min: minutes, an estimate and not a measurement */
 const PACE = {
-  quiz: ["ask", 12], where: ["ask", 5], emoji: ["ask", 5], proverb: ["ask", 4], feud: ["guess", 8], wave: ["guess", 6], twins: ["guess", 4],
+  quiz: ["ask", 12], where: ["ask", 5], emoji: ["ask", 5], proverb: ["ask", 4], feud: ["guess", 8], wave: ["guess", 6],
   taboo: ["act", 8], backs: ["act", 6], password: ["words", 6], around: ["words", 5], draw: ["draw", 8],
   liar: ["bluff", 8], bluff: ["bluff", 10], atrash: ["bluff", 10], mandi: ["luck", 6], updown: ["luck", 5],
   whoami: ["ask", 6], closest: ["number", 6], order: ["sort", 6], ten: ["speed", 8], auction: ["speed", 6], bomb: ["speed", 5], roast: ["laugh", 8],

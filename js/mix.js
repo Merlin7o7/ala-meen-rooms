@@ -25,7 +25,7 @@ function sides(plan, format = S.format) {
   return out;
 }
 /** the games that play best in teams */
-const TEAM_TURNS = ["quiz", "feud", "draw", "taboo", "bluff", "password", "backs", "around", "twins", "wave", "auction", "whoami", "order", "closest"];
+const TEAM_TURNS = ["quiz", "feud", "draw", "taboo", "bluff", "password", "backs", "around", "wave", "auction", "whoami", "order", "closest"];
 /** n games for a night: half individual, half team, in turns */
 function mixedLineup(n, format = S.format) {
   const all = Object.values(GAMES).filter(usable).map(g => g.id);

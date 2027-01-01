@@ -36,7 +36,6 @@ async function countIn(p, text) {
 }
 const SELL = ["مكيّف للصحراء ما يبرّد", "جوال بدون شاشة", "نظارة لليل بس", "كنبة تمشي", "ساعة تأخّر خمس دقايق", "مظلة للاستخدام داخل البيت", "شاحن يشتغل بالتصفيق", "عطر ريحته كبسة"];
 const STAGE_ACTS = ["علّق على واحد ياكل كأنه نهائي كأس العالم", "قدّم نشرة أخبار عن زحمة المجلس", "مثّل إعلان فخم لكاسة موية", "اعتذر لجمهورك لأنك تأخرت على الحفلة", "مثّل سائق فورمولا ١ يشتكي لفريقه", "قدّم نفسك كأنك الفائز بجائزة عالمية"];
-const WAVES = ["أكلة على العشا", "مدينة سعودية", "ماركة سيارة", "نادي رياضي", "لون", "فاكهة", "تطبيق في الجوال", "مطعم"];
 
 const MARKS = {
   stadium: { title: "ركلات الترجيح", run: async p => {
@@ -156,13 +155,6 @@ const SURPRISES = [
   { type: "everyone", id: "double", name: "اللعبة دبل", icon: "double", run: () => { S.board.double = true; return "نقاط اللعبة الجاية كلها ×٢"; } },
   { type: "everyone", id: "salary", name: "نزل الراتب", icon: "salary", run: () => { for (const k of teamIds()) boardPoints(k, 150); return "نزل الراتب: كل فريق +١٥٠"; } },
   { type: "everyone", id: "move", name: "الدلّة طارت", icon: "fly", run: () => { moveDallah(); return "الدلّة انتقلت لمكان جديد!"; } },
-  { type: "everyone", id: "wave", name: "على الموجة", icon: "wave", run: async p => {
-      const [about] = draw("wave", WAVES), matched = [];
-      panel(p, `<h1>على نفس الموجة</h1><p>اثنين من كل فريق. بعد العد، كل واحد يقول بصوت عالي أول شي بباله. تطابقتوا؟ ${AR(200)}</p>`); await go("جاهزين");
-      await countIn(p, about);
-      for (const k of teamIds()) { panel(p, `<h2>${about}</h2><h1>${esc(T(k).name)} تطابقوا؟</h1>`); if (await ask([["تطابقوا ✓", true, "yes"], ["لا ✗", false, "no"]])) { boardPoints(k, 200); matched.push(T(k).name); } }
-      return matched.length ? `${matched.join(" و")} على نفس الموجة!` : "ولا فريق ضبطها";
-    } },
   { type: "everyone", id: "hum", name: "دندنها", icon: "hum", run: async p => {
       const won = [];
       for (const k of teamIds()) {
@@ -189,7 +181,7 @@ function newSurprise(type, not) {
 /** announce the tile, run it, and keep hits from landing on one player twice in a row */
 async function springSurprise(p, at) {
   const sp = S.board.spaces[at], kind = KIND[sp.type], node = MAP.nodes[at];
-  let s = node.mark ? MARKS[node.mark] : SURPRISES.find(x => x.id === sp.sid);
+  let s = node.mark ? MARKS[node.mark] : SURPRISES.find(x => x.id === sp.sid) || SURPRISES.find(x => x.type === sp.type);   // a saved board may name a removed one
   if (s.bad && p.lastBad) s = pickOne(SURPRISES.filter(x => x.type === sp.type && !x.bad));
   const title = node.mark ? `${node.label}: ${s.title}` : s.name, pic = node.mark ? node.art : "icons/" + s.icon;
   S.board.actor = sp.type === "everyone" ? null : p.id;
