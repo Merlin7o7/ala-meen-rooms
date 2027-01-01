@@ -2,12 +2,12 @@
 "use strict";
 const NAMES = ["تركي", "نوف", "منصور", "دانة", "ريان", "سارة", "فهد", "لمى", "سعود", "هيا", "بندر", "شهد", "ماجد", "غادة", "فيصل", "ريم"];
 const NIGHTS = {
-  board: { name: "لوحة المملكة (جديد)", sub: "٣ ألعاب، وكل لعبة تحرّككم على اللوحة", em: "dallah" },
-  grand: { name: "الليلة الكبيرة", sub: "١٥ جولة على اللوحة، وأحداث خاصة", em: "crown" },
-  quick: { name: "سهرة سريعة", sub: "٣ ألعاب والنهائي · نص ساعة تقريبًا", games: 3, em: "bolt" },
-  full: { name: "سهرة كاملة", sub: "٥ ألعاب والنهائي · ساعة تقريبًا", games: 5, em: "star" },
-  quiz: { name: "مسابقة أصابع فوق", sub: "اللوحة الكبيرة لحالها", games: 1, em: "quiz" },
-  custom: { name: "على كيفكم", sub: "اختاروا الألعاب بالترتيب", em: "card" },
+  board: { name: "لوحة المملكة (القديمة)", sub: "٣ ألعاب، وكل لعبة تمشّيكم على اللوحة", em: "dallah" },
+  grand: { name: "الليلة الكبيرة", sub: "١٥ جولة على اللوحة، ومفاجآت", em: "crown" },
+  quick: { name: "سهرة سريعة", sub: "٣ ألعاب ونهائي · نص ساعة تقريبًا", games: 3, em: "bolt" },
+  full: { name: "سهرة كاملة", sub: "٥ ألعاب ونهائي · ساعة تقريبًا", games: 5, em: "star" },
+  quiz: { name: "مسابقة أصابع فوق", sub: "لعبة أصابع فوق لحالها", games: 1, em: "quiz" },
+  custom: { name: "على كيفكم", sub: "اختاروا الألعاب وترتيبها", em: "card" },
 };
 const headcount = () => S.teams.reduce((n, t) => n + t.players.length, 0);
 const usable = g => headcount() >= (g.minPlayers || 2) && (!g.ready || g.ready());
@@ -17,9 +17,9 @@ function home() {
   token++; S = null; $("#menuBtn").hidden = true; $("#host")?.remove(); $("#power")?.remove(); setStage("home"); paintBar();
   const saved = store.get("night", null), hall = store.get("hall", []);
   const resume = saved && saved.v === 4 && saved.live && saved.plan.every(id => GAMES[id]) && saved.at <= saved.plan.length;
-  view(`<div class="logo"><b data-t="على مين؟!">على مين؟!</b><small>ليلة المسرح في مجلسكم</small></div>
+  view(`<div class="logo"><b data-t="على مين؟!">على مين؟!</b><small>لعب وضحك لكل المجلس</small></div>
     <div class="parade">${MASCOTS.map((m, k) => `<div style="--d:${k * .18}s">${mascot(k, ["happy", "sly", "wow", "happy"][k])}<span style="--c:${m.color}">${m.team}</span></div>`).join("")}</div>`, "home");
-  ask([...(resume ? [["كمّلوا السهرة", "resume"]] : []), ["لوحة المملكة", "mm", resume ? "" : "gold"], ["مين الأطرش", "phones", "ghost"], ["بدون جوالات", "new", "ghost"], ...(hall.length ? [["سجل الأبطال", "hall", "ghost"]] : []), ["الصور ومصادرها", "credits", "ghost"]]).then(c => {
+  ask([...(resume ? [["كمّلوا السهرة", "resume"]] : []), ["العبوا لوحة المملكة", "mm", resume ? "" : "gold"], ["العبوا مين الأطرش", "phones", "ghost"], ["العبوا بدون جوالات", "new", "ghost"], ...(hall.length ? [["الفايزين من قبل", "hall", "ghost"]] : []), ["من وين الصور؟", "credits", "ghost"]]).then(c => {
     Sound.unlock(); keepAwake();
     if (c === "phones") return phonesNight();
     if (c === "mm") return mamlaka();
@@ -34,12 +34,12 @@ async function hallOfFame() {
   hall.forEach(h => wins[h.team] = (wins[h.team] || 0) + 1);
   const rec = hall.reduce((a, b) => b.score > a.score ? b : a, hall[0]);
   setStage("gold");
-  view(`<h1>سجل الأبطال</h1><h2>الرقم القياسي: ${esc(rec.team)} · ${AR(rec.score)}</h2><div class="hall">${hall.slice(-6).reverse().map(h => `<div style="--c:${color(h.k)}">${mascot(h.k, "happy")}<b>${esc(h.team)}</b><span>${esc(h.players.join("، "))}</span><i>${AR(h.score)}</i></div>`).join("")}</div><p>${Object.entries(wins).map(([n, w]) => `${esc(n)}: ${AR(w)}`).join(" · ")}</p>`);
+  view(`<h1>الفايزين من قبل</h1><h2>أعلى رقم: ${esc(rec.team)} · ${AR(rec.score)}</h2><div class="hall">${hall.slice(-6).reverse().map(h => `<div style="--c:${color(h.k)}">${mascot(h.k, "happy")}<b>${esc(h.team)}</b><span>${esc(h.players.join("، "))}</span><i>${AR(h.score)}</i></div>`).join("")}</div><p>${Object.entries(wins).map(([n, w]) => `${esc(n)}: ${AR(w)}`).join(" · ")}</p>`);
   await go("رجوع"); home();
 }
 async function credits(from = 0) {
   const page = PHOTOS.slice(from, from + 8);
-  view(`<h2>مصادر الصور</h2><div class="credits" dir="ltr">${page.map(p => `<p><img src="assets/photos/${p.file}" alt=""><span><b>${esc(p.title.replace("File:", "").slice(0, 26))}</b><br>${esc(p.author.slice(0, 26))}<br>${esc(p.licence.slice(0, 34))}</span></p>`).join("")}</div>`);
+  view(`<h2>من وين الصور</h2><div class="credits" dir="ltr">${page.map(p => `<p><img src="assets/photos/${p.file}" alt=""><span><b>${esc(p.title.replace("File:", "").slice(0, 26))}</b><br>${esc(p.author.slice(0, 26))}<br>${esc(p.licence.slice(0, 34))}</span></p>`).join("")}</div>`);
   const more = from + 8 < PHOTOS.length;
   const c = await ask(more ? [["التالي", 1], ["رجوع", 0, "ghost"]] : [["رجوع", 0]]);
   c ? credits(from + 8) : home();
@@ -61,7 +61,7 @@ function setup() {
     document.querySelectorAll("[data-p]").forEach(e => e.oninput = () => { const [k, i] = e.dataset.p.split("."); players[k][i] = e.value; });
     document.querySelectorAll("[data-step]").forEach(b => b.onclick = () => {
       const [k, d] = b.dataset.step.split(".").map(Number);
-      if (d > 0 && total() < 16) players[k].push(NAMES.find(n => !players.flat().includes(n)) || "ضيف " + AR(total() + 1));
+      if (d > 0 && total() < 16) players[k].push(NAMES.find(n => !players.flat().includes(n)) || "زيدوا لاعب " + AR(total() + 1));
       else if (d < 0 && players[k].length > 1) players[k].pop();
       Sound.tap(); paint();
     });
@@ -82,17 +82,17 @@ const fresh = roster => ({ v: 4, format: "mix", people: roll(roster), pturn: 0, 
 
 async function night() {
   setStage("home");
-  view(`<h1>وش سهرتكم؟</h1>`);
+  view(`<h1>أي سهرة تبون؟</h1>`);
   const mode = await ask(Object.entries(NIGHTS).map(([id, n]) => [`${emblem(n.em)}<b>${n.name}</b><small>${n.sub}</small>`, id, "tile"]), "cards");
   if (mode !== "quiz") {
-    view(`<h1>كيف تلعبون؟</h1>`);
+    view(`<h1>كيف تبون تلعبون؟</h1>`);
     S.format = await ask(Object.entries(FORMATS).map(([id, f]) => [`${emblem(f.em)}<b>${f.name}</b><small>${f.sub}</small>`, id, "tile"]), "cards");
   } else S.format = "team";
   if (mode === "custom") {
     const list = Object.values(GAMES).filter(g => usable(g) && (S.format !== "solo" || g.solo)), sel = [];
     while (true) {
       view(`<h2>اختاروا الألعاب بالترتيب</h2>`, "catscreen");
-      const id = await ask([...list.map(g => [`${emblem(g.id)}<b>${g.name}</b><small>${sel.includes(g.id) ? "رقم " + AR(sel.indexOf(g.id) + 1) : g.tag}</small>${S.format === "mix" && !g.solo ? "<u>فرق</u>" : ""}`, g.id, sel.includes(g.id) ? "tile on" : "tile"]), [sel.length ? "يلا نبدأ" : "اختاروا لعبة وحدة على الأقل", "go", "gold wide"]], "cards grid");
+      const id = await ask([...list.map(g => [`${emblem(g.id)}<b>${g.name}</b><small>${sel.includes(g.id) ? "رقم " + AR(sel.indexOf(g.id) + 1) : g.tag}</small>${S.format === "mix" && !g.solo ? "<u>فرق</u>" : ""}`, g.id, sel.includes(g.id) ? "tile on" : "tile"]), [sel.length ? "ابدأوا السهرة" : "اختاروا لعبة وحدة على الأقل", "go", "gold wide"]], "cards grid");
       if (id === "go") { if (sel.length) break; continue; }
       sel.includes(id) ? sel.splice(sel.indexOf(id), 1) : sel.push(id);
     }
@@ -129,12 +129,38 @@ function start(mode, plan, solo = sides(plan)) {
 }
 
 /* ---------- instructions ---------- */
+/** انتبه: the mistake people usually make */
+const WATCH = {
+  quiz: "للفريق جواب واحد. اتفقوا قبل ينقال.",
+  feud: "المطلوب أشهر جواب، مو أغرب جواب.",
+  mandi: "لا تطمعون. القدر يحترق فجأة.",
+  where: "جواب غلط؟ راحت محاولتك.",
+  ten: "الجواب المكرر ما ينحسب.",
+  taboo: "الممثل ما يطلّع ولا صوت.",
+  atrash: "لا أحد يقول سؤاله.",
+  roast: "اضحكوا على الموقف، مو على الأشخاص.",
+  liar: "لا تحكمون قبل تسألونه.",
+  draw: "ممنوع تكتب حروف أو أرقام.",
+  bluff: "لا تختار كذبتك.",
+  bomb: "لا تتأخر. القنبلة ما تنبّه.",
+  auction: "زايدوا على قدّكم.",
+  password: "التلميح كلمة وحدة بس.",
+  backs: "اللي يخمّن ما يطالع الشاشة.",
+  around: "لا تقولون الكلمة ولا الممنوعات.",
+  updown: "غلطة وحدة تطيّر الرصيد.",
+  emoji: "جواب غلط يطلّعكم من السؤال.",
+  proverb: "جواب غلط يطلّعكم من السؤال.",
+  wave: "التلميح بدون أرقام.",
+  whoami: "جواب غلط يطلّعكم من السؤال.",
+  order: "رتّبوا من الطرف المطلوب.",
+  closest: "قولوا رقم واحد بس.",
+};
 async function teach(g, h = g.how) {
   setStage(g.id);
   while (true) {
-    view(`<div class="teachhead">${titleArt(g.name, g.id, g.color)}${badge(gameType, true)}</div><p class="goal">${h.goal}</p><p class="who-line">مين يلعب: ${h.who}</p><ol class="steps" style="--c:${g.color}">${h.steps.map(s => `<li>${s}</li>`).join("")}</ol>
-      <p class="score">${h.score} <span>${h.end}</span></p>${h.special ? `<p class="special">${h.special}</p>` : ""}`, "teach");
-    const c = await ask([["يلا نلعب", 1], ["ورّونا مثال", 0, "ghost"]]);
+    view(`<div class="teachhead">${titleArt(g.name, g.id, g.color)}${badge(gameType, true)}</div><p class="goal"><b>وش الهدف؟</b> ${h.goal}</p><p class="who-line"><b>كيف نلعب؟</b></p><ol class="steps" style="--c:${g.color}">${h.steps.map(s => `<li>${s}</li>`).join("")}</ol>
+      <p class="who-line"><b>وش أسوي أنا؟</b> ${h.who}</p><p class="score"><b>كيف أكسب نقاط؟</b> ${h.score} <span>${h.end}</span></p><p class="special"><b>انتبه:</b> ${WATCH[g.id]}${h.special ? " " + h.special : ""}</p>`, "teach");
+    const c = await ask([["ابدأوا اللعبة", 1], ["شوفوا مثال", 0, "ghost"]]);
     if (c) return;
     view(`<h2>مثال: ${g.name}</h2><div class="comic">${h.example.map((line, i) => `<p style="--c:${g.color};--d:${i * .5}s">${mascot(i % S.teams.length, ["sly", "wow", "happy", "happy"][i % 4])}<span>${line}</span></p>`).join("")}</div>`, "teach");
     await go("فهمنا");
@@ -149,9 +175,9 @@ async function playRound() {
   if (!own && !soloNight() && S.at > 0 && T(leader()).score - T(trailer()).score >= 500) S.boost = trailer();
   await wipe(`<p>${S.plan.length > 1 ? `اللعبة ${AR(S.at + 1)} من ${AR(S.plan.length)}` : "يلا"}</p>${titleArt(g.name, g.id, g.color)}${badge(gameType, true)}`, g.color, g.id);
   G = g;
-  if (S.mode === "grand" && S.at >= S.plan.length - 3) { S.mult = 2; toast("جولة حاسمة: دبل!"); }
-  if (S.board?.double) { S.mult = 2; S.board.double = false; toast("اللعبة دبل!"); }
-  if (S.boost != null) { view(`${mascot(S.boost, "sly", "mid")}<h1>دفعة للأخير!</h1><h2>${esc(T(S.boost).name)}: نقاطكم في هاللعبة × ١٫٥</h2>`); say("comeback", T(S.boost).name); Sound.ooh(); await go(); }
+  if (S.mode === "grand" && S.at >= S.plan.length - 3) { S.mult = 2; toast("جولة حاسمة: النقاط دبل!"); }
+  if (S.board?.double) { S.mult = 2; S.board.double = false; toast("نقاط هاللعبة دبل!"); }
+  if (S.boost != null) { view(`${mascot(S.boost, "sly", "mid")}<h1>دفعة للأخير!</h1><h2>${esc(T(S.boost).name)}: نقاطكم في هاللعبة تزيد النص</h2>`); say("comeback", T(S.boost).name); Sound.ooh(); await go(); }
   await teach(g, (own || g).how);
   const before = S.teams.map(t => t.score), had = S.people.map(p => p.score);
   await (own || g).run();
@@ -164,9 +190,9 @@ async function payBets() {
   const delta = S.recap.at(-1).delta, best = delta.indexOf(Math.max(...delta)), bets = S.bets;
   const won = delta[best] > 0 ? Object.keys(bets).map(Number).filter(k => bets[k] === best) : [];
   S.bets = null; setStage("gold");
-  view(`${emblem("eye", "huge")}<h1>ينكشف الرهان!</h1><div class="recaprows">${Object.entries(bets).map(([k, t]) => `<p>${esc(T(+k).name)} ← ${t < 0 ? "ما راهنوا" : esc(T(t).name)}</p>`).join("")}</div>`); Sound.drumroll(1); await go("مين ربح؟");
+  view(`${emblem("eye", "huge")}<h1>نكشف الرهان!</h1><div class="recaprows">${Object.entries(bets).map(([k, t]) => `<p>${esc(T(+k).name)} ← ${t < 0 ? "ما راهنوا" : esc(T(t).name)}</p>`).join("")}</div>`); Sound.drumroll(1); await go("مين كسب؟");
   if (won.length) { award(Object.fromEntries(won.map(k => [k, 200])), "رهان سري"); confetti(60); }
-  view(`<h1>${won.length ? `${won.map(k => esc(T(k).name)).join(" و")} +٢٠٠` : "محد ربح الرهان"}</h1>`); await go();
+  view(`<h1>${won.length ? `${won.map(k => esc(T(k).name)).join(" و")} +٢٠٠` : "ما أحد كسب الرهان"}</h1>`); await go();
 }
 /** the individual table: everyone, ranked */
 async function playerStandings(label = "كمّلوا") {
@@ -186,7 +212,7 @@ async function standings() {
   const memories = ["burned", "steals", "wrong", "duels"].flatMap(n => teamIds().filter(k => T(k).stats[n] >= 2).map(k => ["mem_" + n, k]));
   const [kind, who] = memories.length ? pickOne(memories) : ["chase", r[0]];
   say(kind, T(who).name, "sly");
-  if (gap > 0 && gap <= 200) $("#host .bubble").textContent = `الفرق ${AR(gap)} بس… ولا أحد يطمّن!`;
+  if (gap > 0 && gap <= 200) $("#host .bubble").textContent = `الفرق ${AR(gap)} بس… لا أحد يطمّن!`;
   await go(S.format === "mix" ? "ترتيب اللاعبين" : "كمّلوا");
   if (S.format === "mix") await playerStandings();
 }
@@ -195,9 +221,9 @@ async function run(opening) {
   try {
     if (opening) {
       setStage("home");
-      view(soloNight() ? `<h1>كل واحد لنفسه</h1><div class="results people">${S.people.map(p => who(p)).join("")}</div>`
-        : `<h1>الفرق جاهزة</h1><div class="versus">${teamIds().map(k => plate(k, "sly", `<i>${T(k).players.map(esc).join("، ")}</i>`)).join("<em>ضد</em>")}</div><p>كل فريق معه بطاقة قوة تحت. اضغطوها وقت ما تبون.${S.format === "mix" ? " ولكل واحد نقاطه الخاصة." : ""}</p>`, "lineupscreen");
-      say("start"); await go("ابدأ العرض");
+      view(soloNight() ? `<h1>كل لاعب لحاله</h1><div class="results people">${S.people.map(p => who(p)).join("")}</div>`
+        : `<h1>الفرق جاهزة</h1><div class="versus">${teamIds().map(k => plate(k, "sly", `<i>${T(k).players.map(esc).join("، ")}</i>`)).join("<em>ضد</em>")}</div><p>تحت كل فريق بطاقة قوة. اضغطوها وقت ما تبون.${S.format === "mix" ? " وكل لاعب له نقاطه." : ""}</p>`, "lineupscreen");
+      say("start"); await go("ابدأوا السهرة");
     }
     const bd = S.board;                              // only the board nights have one
     if (bd && opening) await boardRules();
@@ -214,7 +240,7 @@ async function run(opening) {
       if (S.at >= S.plan.length) continue;
       await standings();
       if (bd) continue;                                     // the board carries the surprises
-      const last = trailer(); if (!soloNight() && T(last).cards.length < 3) { const c = giveCard(last); toast(`${T(last).name} أخذوا بطاقة «${c}»`); }
+      const last = trailer(); if (!soloNight() && T(last).cards.length < 3) { const c = giveCard(last); toast(`${T(last).name} معهم بطاقة «${c}»`); }
       // the surprises are played by teams, so an individual night only has «صراحة»
       if (S.at % 3) await (S.at % 3 === 1 && !soloNight() ? surprise() : honesty());   // every third game has no surprise
       save();
@@ -223,8 +249,8 @@ async function run(opening) {
     await ceremony();
   } catch (e) {
     if (e instanceof Quit || t !== token) return;
-    console.error(e); view(`<h1>صار خلل</h1><p dir="ltr">${esc(e.message)}</p>`);
-    go("القائمة الرئيسية").then(home);
+    console.error(e); view(`<h1>صار خطأ</h1><p dir="ltr">${esc(e.message)}</p>`);
+    go("ارجعوا للبداية").then(home);
   }
 }
 
@@ -234,26 +260,26 @@ async function finale() {
   S.mult = 1; S.boost = null; S.ally = null; S.bets = null;
   await wipe(`<p>الجولة الأخيرة</p>${titleArt("آخر الدلّة", "crown", "#ffc933")}`, "#ffc933", "gold");
   const C = pickOne(QUIZ.filter(c => c.name !== "أعلام الدول")), [q] = draw("final." + C.id, C.list.filter(x => x.lv >= 2)), opts = shuffle(q.a), stakes = [], picks = [];
-  view(`<h1>سؤال واحد يقلب كل شي</h1><h2>المجال: <em>${C.name}</em></h2><p>كل فريق يراهن قبل ما يشوف السؤال. صح تكسبون رهانكم، غلط تخسرونه.${S.format === "mix" ? " ولكل لاعب من رهان فريقه لين " + AR(SHARE_MAX) + "." : ""}</p>`); say("twist"); await go("راهنوا");
+  view(`<h1>سؤال واحد يقلب كل شي</h1><h2>المجال: <em>${C.name}</em></h2><p>كل فريق يراهن قبل السؤال. جوابكم صح؟ لكم رهانكم. غلط؟ ينخصم.${S.format === "mix" ? " وكل لاعب يقدر يراهن من فريقه لين " + AR(SHARE_MAX) + "." : ""}</p>`); say("twist"); await go("اختاروا رهانكم");
   for (const k of ranking()) {
-    const s = T(k).score, levels = [["شوي", Math.max(100, Math.round(s / 40) * 10)], ["النص", Math.max(200, Math.round(s / 20) * 10)], ["كل شي!", Math.max(300, s)]];
-    view(`${mascot(k, "sly", "mid")}<h1>${esc(T(k).name)}: كم تراهنون؟</h1><h2>معكم ${AR(s)} · المجال: ${C.name}</h2>`, "wager");
+    const s = T(k).score, levels = [["شوي", Math.max(100, Math.round(s / 40) * 10)], ["النص", Math.max(200, Math.round(s / 20) * 10)], ["كل النقاط!", Math.max(300, s)]];
+    view(`${mascot(k, "sly", "mid")}<h1>${esc(T(k).name)}: كم تراهنون؟</h1><h2>معكم ${AR(s)} نقطة · المجال: ${C.name}</h2>`, "wager");
     stakes[k] = await ask(levels.map(([n, v]) => [`<b>${n}</b><small>${AR(v)}</small>`, v, "tile"]), "cards"); Sound.coin();
   }
   const board = reveal => `<p class="kicker">${C.name}</p><div class="panel question"><h2 class="q">${q.q}</h2></div><div class="opts">${opts.map((o, i) => `<div class="o${i} ${reveal ? o === q.a[0] ? "win" : "lose" : ""}"><b>${AR(i + 1)}</b>${o}</div>`).join("")}</div>`;
   view(board(), "quizq"); Sound.sting("quiz"); await timed(45, [["اتفقنا", 1]]);
   await chant2();
   for (const k of teamIds()) {
-    view(`${board()}<div class="qhead">${plate(k, "wow")}<span>كم إصبع رافعين؟</span></div>`, "quizq");
+    view(`${board()}<div class="qhead">${plate(k, "wow")}<span>مين اختار أي رقم؟</span></div>`, "quizq");
     picks[k] = await ask([0, 1, 2, 3].map(i => [AR(i + 1), i, "num"]), "nums");
   }
   view(board(), "quizq"); await drum(1800);
-  view(board(true), "quizq"); Sound.yes(); confetti(60); await go("النتائج");
+  view(board(true), "quizq"); Sound.yes(); confetti(60); await go("شوفوا النتايج");
   setStage("gold");
   for (const k of ranking().reverse()) {
     const ok = opts[picks[k]] === q.a[0];
     view(`${plate(k, "wow")}<h2>راهنوا على ${AR(stakes[k])}…</h2>`); await drum(1300);
-    view(`${stamp(ok ? "صابوا!" : "طاحوا!", ok ? "yes" : "no")}${plate(k, ok ? "happy" : "sad", `<i>${ok ? "+" : "−"}${AR(stakes[k])}</i>`)}`);
+    view(`${stamp(ok ? "كسبوا!" : "خسروا!", ok ? "yes" : "no")}${plate(k, ok ? "happy" : "sad", `<i>${ok ? "+" : "−"}${AR(stakes[k])}</i>`)}`);
     T(k).armed = false; T(k).shield = false; T(k).streak = 0;
     award({ [k]: ok ? stakes[k] : -stakes[k] }, "النهائي"); say(ok ? "right" : "wrong", T(k).name); await go();
   }
@@ -263,16 +289,16 @@ async function soloFinale() {
   S.mult = 1; gameType = "solo";
   await wipe(`<p>الجولة الأخيرة</p>${titleArt("آخر الدلّة", "crown", "#ffc933")}${badge("solo", true)}`, "#ffc933", "gold");
   const C = pickOne(QUIZ.filter(c => c.name !== "أعلام الدول")), [q] = draw("final." + C.id, C.list.filter(x => x.lv >= 2)), opts = shuffle(q.a);
-  view(`<h1>سؤال واحد للكل</h1><h2>المجال: <em>${C.name}</em></h2><p>اللي يصيب ياخذ ٥٠٠.</p>`); say("twist"); await go("اعرض السؤال");
+  view(`<h1>سؤال واحد للكل</h1><h2>المجال: <em>${C.name}</em></h2><p>الجواب الصح له ٥٠٠ نقطة.</p>`); say("twist"); await go("اعرضوا السؤال");
   const board = reveal => `<p class="kicker">${C.name}</p><div class="panel question"><h2 class="q">${q.q}</h2></div><div class="opts">${opts.map((o, i) => `<div class="o${i} ${reveal ? o === q.a[0] ? "win" : "lose" : ""}"><b>${AR(i + 1)}</b>${o}</div>`).join("")}</div>`;
   view(board(), "quizq"); Sound.sting("quiz"); await timed(45, [["اتفقنا", 1]]);
-  for (const n of [3, 2, 1]) { view(`<div class="count3">${AR(n)}</div><h2>كل واحد يرفع أصابعه برقم الجواب</h2>`); Sound.thud(); await sleep(750); }
-  view(board(), "quizq"); await go("ثبّتوا أصابعكم، واكشفوا");
-  view(board(true), "quizq"); Sound.yes(); confetti(60); await go("مين صاب؟");
-  view(`<h2>علّموا على اللي صابوا</h2>`);
-  const right = await pickPlayers(S.people, "مين صاب؟");
+  for (const n of [3, 2, 1]) { view(`<div class="count3">${AR(n)}</div><h2>كل لاعب يرفع أصابعه برقم الجواب</h2>`); Sound.thud(); await sleep(750); }
+  view(board(), "quizq"); await go("ثبّتوا أصابعكم، وورّوها");
+  view(board(true), "quizq"); Sound.yes(); confetti(60); await go("مين جاوب صح؟");
+  view(`<h2>اختاروا اللي جاوبوا صح</h2>`);
+  const right = await pickPlayers(S.people, "مين جاوب صح؟");
   if (right.length) soloAward(Object.fromEntries(right.map(p => [p.id, 500])), "النهائي");
-  view(`${stamp(right.length ? "+٥٠٠" : "محد صابها", right.length ? "yes" : "no")}<div class="results people">${right.map(p => who(p)).join("")}</div>`); await go();
+  view(`${stamp(right.length ? "+٥٠٠" : "ما أحد جابها", right.length ? "yes" : "no")}<div class="results people">${right.map(p => who(p)).join("")}</div>`); await go();
 }
 async function chant2() {
   for (const n of [3, 2, 1]) { view(`<div class="count3">${AR(n)}</div><h2>كل فريق يرفع أصابعه برقم الجواب</h2>`); Sound.thud(); await sleep(750); }
@@ -288,14 +314,14 @@ function awards() {
     return { k, title, text: text(top) };
   };
   const list = [
-    best("steals", "حرامية المحترمين", n => `سرقوا ${AR(n)} مرة`),
+    best("steals", "ملوك الخطفة", n => `خطفوا ${qty(n, TIMES)}`),
     best("burned", "حرّاقين القدور", n => `احترق عليهم ${AR(n)}`),
-    best("right", "أهل العلم", n => `جاوبوا صح ${AR(n)} مرة`),
-    best("wrong", "الثقة العمياء", n => `${AR(n)} أجوبة غلط بكل ثقة`),
-    best("duels", "ألسنة المجلس", n => `كسبوا ${AR(n)} مبارزة`),
-    best("fooled", "أكذب ناس (بفخر)", n => `خدعوا الخصوم ${AR(n)} مرة`),
+    best("right", "أهل العلم", n => `${qty(n, ["جواب واحد", "جوابين", "أجوبة", "جواب"])} صح`),
+    best("wrong", "ثقة بدون معلومة", n => `${qty(n, ["جواب واحد", "جوابين", "أجوبة", "جواب"])} غلط بكل ثقة`),
+    best("duels", "ألسنة المجلس", n => `فازوا في التحدّي ${qty(n, TIMES)}`),
+    best("fooled", "أكذب ناس (بفخر)", n => `خدعوا الخصوم ${qty(n, TIMES)}`),
     best("best", "الضربة القاضية", n => `أكبر دفعة: ${AR(n)}`),
-    best("powers", "أصحاب الحيل", n => `لعبوا ${AR(n)} بطاقة`),
+    best("powers", "أصحاب الحيل", n => `استعملوا ${qty(n, ["بطاقة وحدة", "بطاقتين", "بطاقات", "بطاقة"])}`),
   ].filter(Boolean);
   const personal = S.most.slice(-3).map(m => ({ k: S.teams.findIndex(t => t.players.includes(m.name)), title: m.name, text: "المجلس قال: أكثر واحد " + m.q }));
   return [...shuffle(list).slice(0, 6 - personal.length), ...personal];
@@ -311,8 +337,8 @@ function recapTables() {
 /** the best single player(s), with the top three standing */
 async function playerCeremony(next) {
   const r = personRank(), champs = r.filter(p => p.score === r[0].score && p.dallah === r[0].dallah), solo = champs.length === 1;
-  await wipe(`${emblem("crown", "huge")}<h1>بطل الأفراد…</h1>`, "#2fd6b5", "gold");
-  view(`<h1>بطل الأفراد…</h1>`, "dim"); $("#bar").hidden = true; await drum(1800);
+  await wipe(`${emblem("crown", "huge")}<h1>بطل اللاعبين…</h1>`, "#2fd6b5", "gold");
+  view(`<h1>بطل اللاعبين…</h1>`, "dim"); $("#bar").hidden = true; await drum(1800);
   const podium = [r[1], r[0], r[2]].filter(Boolean);
   view(`<h1 class="champ">${solo ? esc(r[0].name) : "تعادل: " + champs.map(p => esc(p.name)).join(" و")}</h1><div class="podium">${podium.map(p => `<div class="p${champs.includes(p) ? 1 : r.indexOf(p) + 1}" style="--c:${color(p.team)}">${champs.includes(p) ? emblem("crown", "crown") : ""}${hero(p.hero, champs.includes(p) ? "happy" : "plain")}<div><b>${esc(p.name)}</b><span>${AR(p.score)}</span>${S.board ? `<u>${emblem("dallah")}${AR(p.dallah || 0)}</u>` : ""}</div></div>`).join("")}</div>`, "ceremony");
   flash("#2fd6b5"); Sound.fanfare(); confetti(200); say("win", r[0].name, "happy");
@@ -328,19 +354,19 @@ async function ceremony() {
   view(`<h1 class="champ">${solo ? esc(T(r[0]).name) : "تعادل تاريخي!"}</h1><div class="podium">${podium.map(k => `<div class="p${champs.includes(k) ? 1 : r.indexOf(k) + 1}" style="--c:${color(k)}">${champs.includes(k) ? emblem("crown", "crown") : ""}${mascot(k, champs.includes(k) ? "happy" : "sad")}<div><b>${esc(T(k).name)}</b><span>${AR(T(k).score)}</span>${S.board ? `<u>${emblem("dallah")}${AR(T(k).dallah || 0)}</u>` : ""}</div></div>`).join("")}</div>`, "ceremony");
   flash("#ffc933"); Sound.fanfare(); confetti(260); say("win", T(r[0]).name, "happy");
   const rain = setInterval(() => confetti(30), 900);
-  try { await go(S.format === "mix" ? "وبطل الأفراد؟" : "الجوائز"); } finally { clearInterval(rain); }
+  try { await go(S.format === "mix" ? "وبطل اللاعبين؟" : "الجوائز"); } finally { clearInterval(rain); }
   if (S.format === "mix") { await playerCeremony("ترتيب اللاعبين"); await playerStandings("الجوائز"); }
 
   const hall = store.get("hall", []);
   if (!S.done) { if (solo) store.set("hall", [...hall, { k: r[0], team: T(r[0]).name, players: T(r[0]).players, score: top }].slice(-30)); S.done = true; }
   S.live = false; save(); $("#menuBtn").hidden = true;
 
-  view(`<h1>جوائز الليلة</h1><div class="awards">${awards().map((a, i) => `<div style="--c:${color(a.k)};--d:${i * .45}s">${mascot(a.k, "wow")}<b>${esc(a.title)}</b><span>${esc(a.text)}</span></div>`).join("")}</div>`, "awardscreen");
-  Sound.fanfare(); await go("شريط السهرة");
-  view(`<h1>شريط السهرة</h1>${recapTables()}`, "recapscreen");
+  view(`<h1>جوائز السهرة</h1><div class="awards">${awards().map((a, i) => `<div style="--c:${color(a.k)};--d:${i * .45}s">${mascot(a.k, "wow")}<b>${esc(a.title)}</b><span>${esc(a.text)}</span></div>`).join("")}</div>`, "awardscreen");
+  Sound.fanfare(); await go("ملخص السهرة");
+  view(`<h1>ملخص السهرة</h1>${recapTables()}`, "recapscreen");
   await go("خلصنا");
   const loser = r.at(-1);
-  view(`${mascot(loser, "sad", "mid")}<h1>${esc(T(loser).name)}: «ما كانت محسوبة!»</h1><h2>ترجّعون حقكم؟</h2>`);
+  view(`${mascot(loser, "sad", "mid")}<h1>${esc(T(loser).name)}: «ما كانت محسوبة!»</h1><h2>تبون تردّونها؟</h2>`);
   await again();
 }
 async function soloEnd() {
@@ -350,11 +376,11 @@ async function soloEnd() {
   S.live = false; save(); $("#menuBtn").hidden = true;
   await playerStandings("خلصنا");
   const last = personRank().at(-1);
-  view(`${who(last, "sad")}<h1>«ما كانت محسوبة!»</h1><h2>ترجّعون حقكم؟</h2>`);
+  view(`${who(last, "sad")}<h1>«ما كانت محسوبة!»</h1><h2>تبون تردّونها؟</h2>`);
   await again();
 }
 async function again() {
-  const c = await ask([["إعادة المباراة", "again"], ["سهرة ثانية بنفس الفرق", "new", "ghost"], ["القائمة الرئيسية", "home", "ghost"]]);
+  const c = await ask([["العبوا مرة ثانية", "again"], ["سهرة ثانية بنفس الفرق", "new", "ghost"], ["ارجعوا للبداية", "home", "ghost"]]);
   if (c === "home") return home();
   const roster = S.teams.map(t => ({ name: t.name, players: t.players })), { mode, plan, solo, format } = S;
   S = fresh(roster); S.format = format;
@@ -369,22 +395,22 @@ function hostMenu() {
   if (!S) return;
   const m = document.createElement("div");
   m.id = "menu";
-  m.innerHTML = `<div><h2>قائمة الحكم</h2><div class="adjust">${(soloNight() ? S.people : S.teams).map((x, k) => `<p style="--c:${color(soloNight() ? x.team : k)}"><b>${esc(x.name)}</b><button data-adj="${k}.-100">−١٠٠</button><button data-adj="${k}.100">+١٠٠</button></p>`).join("")}</div><div class="items"></div></div>`;
+  m.innerHTML = `<div><h2>قائمة المضيف</h2><div class="adjust">${(soloNight() ? S.people : S.teams).map((x, k) => `<p style="--c:${color(soloNight() ? x.team : k)}"><b>${esc(x.name)}</b><button data-adj="${k}.-100">−١٠٠</button><button data-adj="${k}.100">+١٠٠</button></p>`).join("")}</div><div class="items"></div></div>`;
   m.querySelectorAll("[data-adj]").forEach(b => b.onclick = () => {
     const [k, v] = b.dataset.adj.split(".").map(Number);
-    if (soloNight()) { soloAward({ [k]: v }, "تعديل الحكم"); return toast(`${S.people[k].name}: ${AR(S.people[k].score)}`); }
+    if (soloNight()) { soloAward({ [k]: v }, "تعديل المضيف"); return toast(`${S.people[k].name}: ${AR(S.people[k].score)}`); }
     const real = Math.max(v, -T(k).score);
-    if (real) { T(k).score += real; S.hist.push({ change: { [k]: real }, people: share(k, real), why: "تعديل الحكم" }); }
+    if (real) { T(k).score += real; S.hist.push({ change: { [k]: real }, people: share(k, real), why: "تعديل المضيف" }); }
     paintBar(); save(); toast(`${T(k).name}: ${AR(T(k).score)}`);
   });
   const item = (label, fn) => { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { m.remove(); fn(); }; m.querySelector(".items").appendChild(b); };
   item("كمّلوا اللعب", () => {});
-  item("تراجع عن آخر نقاط", undo);
+  item("رجّعوا آخر نقاط", undo);
   if (S.at < S.plan.length) item("أنهوا السهرة (النهائي الحين)", () => { token++; $("#host")?.remove(); hideBoard(); S.at = S.plan.length; if (S.board) Object.assign(S.board, { phase: "game", moves: null }); S.mult = 1; S.ally = null; S.bets = null; save(); run(); });
-  if (S.at < S.plan.length) item("تخطّي هاللعبة", () => { token++; $("#host")?.remove(); S.at++; S.mult = 1; S.ally = null; S.bets = null; save(); run(); });
+  if (S.at < S.plan.length) item("تخطّوا هاللعبة", () => { token++; $("#host")?.remove(); S.at++; S.mult = 1; S.ally = null; S.bets = null; save(); run(); });
   item(Sound.on ? "اكتم الصوت" : "شغّل الصوت", () => Sound.on = !Sound.on);
   if (document.documentElement.requestFullscreen) item("ملء الشاشة", () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
-  item("القائمة الرئيسية (محفوظة)", home);
+  item("ارجعوا للبداية (السهرة محفوظة)", home);
   $("#stage").appendChild(m);
 }
 

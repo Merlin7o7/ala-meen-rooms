@@ -5,6 +5,9 @@ const FAST = new URLSearchParams(location.search).has("fast");   // test mode: w
 const AR = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
 const rnd = n => Math.floor(Math.random() * n);
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/** Arabic counting: qty(3, POINTS) -> «٣ نقاط», qty(2, …) -> «نقطتين» */
+const qty = (n, [one, two, few, many]) => { const m = Math.abs(n) % 100; return n === 1 ? one : n === 2 ? two : `${AR(n)} ${m >= 3 && m <= 10 ? few : many}`; };
+const POINTS = ["نقطة وحدة", "نقطتين", "نقاط", "نقطة"], TILES = ["خانة وحدة", "خانتين", "خانات", "خانة"], TIMES = ["مرة وحدة", "مرتين", "مرات", "مرة"];
 const pickOne = a => a[rnd(a.length)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -122,9 +125,13 @@ function view(html, cls = "") {
 const plate = (k, mood = "happy", extra = "") => `<div class="who" style="--c:${color(k)}">${mascot(k, mood)}<b>${esc(T(k).name)}</b>${extra}</div>`;
 
 /* presenter commentary */
+const SAID = new Set();
 function say(kind, who = "", mood) {
-  const line = pickOne(BANTER[kind] || BANTER.ok).replaceAll("{x}", who);
   const old = $("#host"); old?.remove();
+  const fresh = (BANTER[kind] || BANTER.ok).filter(l => !SAID.has(l));
+  if (!fresh.length) return; // better quiet than the same line twice
+  const pick = pickOne(fresh), line = pick.replaceAll("{x}", who);
+  SAID.add(pick);
   const el = document.createElement("div");
   el.id = "host";
   el.innerHTML = `${presenter(mood || BANTER_MOOD[kind] || "happy")}<div class="bubble">${esc(line)}</div>`;
@@ -147,7 +154,7 @@ function ask(buttons, cls = "") {
     $("#screen").appendChild(bar);
   });
 }
-const go = (label = "يلا") => ask([[label, true, "gold"]]);
+const go = (label = "كمّلوا") => ask([[label, true, "gold"]]);
 const teamButton = (k, label) => [`${mascot(k, "happy")}<span>${label || esc(T(k).name)}</span>`, k, "team t" + k];
 /** one tap on a team. none = label for "nobody" */
 const askTeam = (list = teamIds(), none) => ask([...list.map(k => teamButton(k)), ...(none ? [[none, -1, "ghost"]] : [])], "teams");
@@ -227,9 +234,9 @@ function award(points, why = "") {
     if (v > 0) {
       v *= S.mult || 1;
       if (S.boost === k) v *= 1.5;
-      if (t.armed) { v *= 2; t.armed = false; toast(`×٢ انحسبت لـ${t.name}`); }
+      if (t.armed) { v *= 2; t.armed = false; toast(`دبل لـ${t.name} ✓`); }
       t.streak++;
-      if (t.streak === 3) { v += 100; t.streak = 0; toast(`${t.name}: ثلاث ورا بعض! +١٠٠`); stat(k, "streaks"); }
+      if (t.streak === 3) { v += 100; t.streak = 0; toast(`٣ ورا بعض لـ${t.name}! ١٠٠ نقطة زيادة`); stat(k, "streaks"); }
     } else {
       if (t.shield) { t.shield = false; toast(`درع ${t.name} صدّها!`); continue; }
       t.streak = 0;
@@ -263,7 +270,7 @@ function fly(k, v) {
 }
 function undo() {
   const last = S.hist.pop();
-  if (!last) return toast("ما فيه شي نرجّعه");
+  if (!last) return toast("ما فيه نقاط ترجع");
   for (const [k, v] of Object.entries(last.change)) T(+k).score = Math.max(0, T(+k).score - v);
   for (const [id, v] of Object.entries(last.people || {})) S.people[+id].score = Math.max(0, S.people[+id].score - v);
   paintBar(); save(); toast("رجّعنا آخر نقاط");
@@ -297,23 +304,23 @@ function countUp(el, t) {
 }
 function usePower(k, i) {
   if (document.querySelector("#power")) return;
-  const card = T(k).cards[i], text = { x2: "أول نقاط جاية لكم تتضاعف.", shield: "أول خصم أو خطفة عليكم تنصد.", grab: "تخطفون ١٥٠ من المتصدر الحين." }[card];
+  const card = T(k).cards[i], text = { x2: "نقاطكم الجاية دبل.", shield: "أول خصم أو خطفة عليكم ما تمشي.", grab: "تاخذون ١٥٠ نقطة من المتصدر." }[card];
   const box = document.createElement("div");
   box.id = "power";
-  box.innerHTML = `<div style="--c:${color(k)}">${emblem(card)}<h2>${esc(T(k).name)}: ${POWERS[card]}</h2><p>${text}</p><button class="gold" data-yes>استخدموها</button><button data-no>لا، خلها</button></div>`;
+  box.innerHTML = `<div style="--c:${color(k)}">${emblem(card)}<h2>${esc(T(k).name)}: ${POWERS[card]}</h2><p>${text}</p><button class="gold" data-yes>استعملوها</button><button data-no>لا، خلّوها</button></div>`;
   box.querySelector("[data-no]").onclick = () => box.remove();
   box.querySelector("[data-yes]").onclick = () => {
     box.remove();
     if (card === "grab") {
       const target = ranking().find(x => x !== k);
-      if (T(k).score >= T(target).score) return toast("الخطفة ضد اللي قدامكم بس");
+      if (T(k).score >= T(target).score) return toast("الخطفة من اللي قدّامكم بس");
       T(k).cards.splice(i, 1);
       if (T(target).shield) { T(target).shield = false; toast(`درع ${T(target).name} صدّها!`); Sound.no(); }
-      else { const v = Math.min(150, T(target).score); T(target).score -= v; T(k).score += v; S.hist.push({ change: { [target]: -v, [k]: v }, people: share(k, v, share(target, -v)), why: "خطفة" }); Sound.coin(); paintBar(); fly(target, -v); fly(k, v); toast(`${T(k).name} خطفوا ${AR(v)}!`); }
+      else { const v = Math.min(150, T(target).score); T(target).score -= v; T(k).score += v; S.hist.push({ change: { [target]: -v, [k]: v }, people: share(k, v, share(target, -v)), why: "خطفة" }); Sound.coin(); paintBar(); fly(target, -v); fly(k, v); toast(`${T(k).name} خطفوا من ${AR(v)}!`); }
     } else {
       T(k).cards.splice(i, 1);
       if (card === "x2") T(k).armed = true; else T(k).shield = true;
-      Sound.yes(); toast(`${T(k).name}: ${POWERS[card]} مفعّلة`);
+      Sound.yes(); toast(`${T(k).name}: بطاقة ${POWERS[card]} شغّالة`);
     }
     stat(k, "powers"); paintBar(); save();
   };

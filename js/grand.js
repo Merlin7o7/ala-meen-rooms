@@ -41,10 +41,10 @@ const hoursText = m => `${m >= 120 ? "ساعتين" : m >= 60 ? "ساعة" : ""}
 async function previewGrand() {
   while (true) {
     const plan = grandPlan();
-    view(`<h1>الليلة الكبيرة</h1><h2>${AR(plan.length)} جولة · حوالي ${hoursText(grandMinutes(plan))}</h2>
+    view(`<h1>الليلة الكبيرة</h1><h2>${qty(plan.length, ["جولة وحدة", "جولتين", "جولات", "جولة"])} · حوالي ${hoursText(grandMinutes(plan))}</h2>
       <ol class="rounds">${plan.map((id, i) => `<li class="${EVENT_ROUNDS.includes(i) ? "special" : i >= plan.length - 3 ? "hot" : ""}"><em>${AR(i + 1)}</em>${GAMES[id].name}</li>`).join("")}</ol>
-      <p>الجولة ٥ و١٠ فيها حدث على دلّة · آخر ثلاث جولات دبل · تقدرون تنهونها بدري من القائمة</p>`, "grandscreen");
-    const c = await ask([["يلا نبدأ", "go"], ["غيّروا الترتيب", "again", "ghost"], ["رجوع", "back", "ghost"]]);
+      <p>الجولة ٥ و١٠ فيها فرصة دلّة · آخر ٣ جولات دبل · تقدرون تنهونها من القائمة</p>`, "grandscreen");
+    const c = await ask([["ابدأوا السهرة", "go"], ["غيّروا الترتيب", "again", "ghost"], ["رجوع", "back", "ghost"]]);
     if (c === "go") return plan;
     if (c === "back") return null;
   }
@@ -56,12 +56,12 @@ function giveDallah(p) {
   confetti(150); Sound.fanfare();
 }
 async function dallahAuction() {
-  view(`${emblem("dallah", "huge")}<h1>مزاد الدلّة!</h1><p>دلّة ذهبية للبيع. زايدوا بنقاطكم بصوت عالي، وأعلى واحد ياخذها ويدفع.</p>`); say("twist"); await go("وقف المزاد");
-  const p = await pickPlayer(S.people, "مين أعلى مزايد؟", "محد يبي");
-  if (!p) { view(`<h1>محد اشترى!</h1>`); await go(); return; }
+  view(`${emblem("dallah", "huge")}<h1>مزاد الدلّة!</h1><p>دلّة للبيع! زايدوا بصوت عالي. الأعلى ياخذها ويدفع.</p>`); say("twist"); await go("وقّفوا المزاد");
+  const p = await pickPlayer(S.people, "مين أعلى مزايد؟", "ما أحد يبي");
+  if (!p) { view(`<h1>ما أحد اشترى!</h1>`); await go(); return; }
   const have = S.people[p.id].score, prices = [100, 200, 300, 400, 500, 600, 800, 1000, 1500].filter(v => v <= have);
-  if (!prices.length) { view(`<h1>${esc(p.name)} ما معه نقاط!</h1><p>ألغينا البيعة</p>`); await go(); return; }
-  view(`<h1>${esc(p.name)}، بكم؟</h1><h2>معك ${AR(have)}</h2>`);
+  if (!prices.length) { view(`<h1>${esc(p.name)}: نقاطكم ما تكفي!</h1><p>البيعة تلغت</p>`); await go(); return; }
+  view(`<h1>${esc(p.name)}، كم نقطة؟</h1><h2>معكم ${AR(have)}</h2>`);
   const v = await ask(prices.map(x => [AR(x), x, "num"]), "nums"), got = {};
   credit(S.people[p.id], -v, got);                              // a purchase: shields don't apply
   const paid = Math.min(v, T(p.team).score);
@@ -71,15 +71,15 @@ async function dallahAuction() {
 }
 async function dallahQuestion() {
   const c = pickOne(QUIZ.filter(c => c.name !== "أعلام الدول")), hard = c.list.filter(x => x.lv === 3 && !x.img), [q] = draw("grand." + c.id, hard.length ? hard : c.list);
-  view(`${emblem("dallah", "huge")}<h1>سؤال على دلّة!</h1><p>أول واحد يجاوب صح ياخذ دلّة ببلاش. غلطت؟ تطلع.</p>`); say("twist"); await go("اعرض السؤال");
+  view(`${emblem("dallah", "huge")}<h1>سؤال على دلّة!</h1><p>أول جواب صح له دلّة ببلاش. جواب غلط؟ يطلع.</p>`); say("twist"); await go("اعرض السؤال");
   const out = new Set();
   view(`<p class="kicker">${c.name}</p><div class="panel question"><h2 class="q">${q.q}</h2></div>`, "quizq"); Sound.sting("quiz");
   let win = null;
   while (!win && out.size < S.people.length) {
-    if (!await ask([["أحد صاح!", true], ["محد عرف", false, "ghost"]])) break;
+    if (!await ask([["أحد جاوب!", true], ["ما أحد عرف", false, "ghost"]])) break;
     const p = await pickPlayer(S.people.filter(x => !out.has(x.id)), "مين؟", "تراجع");
     if (!p) continue;
-    if (await ask([["صح ✓", true, "yes"], ["غلط ✗", false, "no"]])) win = p; else { out.add(p.id); Sound.no(); toast("غلط! ما يعيد"); }
+    if (await ask([["صح ✓", true, "yes"], ["غلط ✗", false, "no"]])) win = p; else { out.add(p.id); Sound.no(); toast("غلط! ما له إعادة"); }
   }
   if (win) giveDallah(win);
   view(`${win ? stamp("دلّة!", "gold") : stamp("راحت!", "no")}<div class="answer">${q.a[0]}</div>${win ? who(win, "happy", "<i>+دلّة</i>") : ""}`); await go();
@@ -90,12 +90,12 @@ async function grandRound() {
   if (S.events.includes(S.at)) return;
   const event = [dallahAuction, dallahQuestion][EVENT_ROUNDS.indexOf(S.at)], hot = S.at === S.plan.length - 3;
   if (event) {
-    await wipe(`<p>الجولة ${AR(S.at + 1)}</p>${titleArt("حدث خاص", "dallah", "#ffc933")}`, "#ffc933", "gold");
+    await wipe(`<p>الجولة ${AR(S.at + 1)}</p>${titleArt("مفاجأة خاصة", "dallah", "#ffc933")}`, "#ffc933", "gold");
     await event();
   }
   if (hot) {
-    await wipe(`${emblem("flame", "huge")}<h1>المرحلة الحاسمة</h1>`, "#ff5d73", "gold");
-    view(`<h1>آخر ثلاث جولات</h1><h2>كل نقاط الألعاب ×٢</h2><p>اللي ورا يقدر يلحق</p>`); Sound.ooh(); await go("يا ساتر");
+    await wipe(`${emblem("flame", "huge")}<h1>وقت الحسم</h1>`, "#ff5d73", "gold");
+    view(`<h1>آخر ٣ جولات</h1><h2>كل نقاط الألعاب دبل</h2><p>الأخير يقدر يلحق!</p>`); Sound.ooh(); await go("يا ساتر!");
   }
   S.events.push(S.at); save();
 }

@@ -629,3 +629,8 @@ ol.big li:nth-child(2){animation-delay:.25s}ol.big li:nth-child(3){animation-del
 .mm-sea>div:nth-child(2){background:#14607f}.mm-sea>div:nth-child(3){background:#0c405c}.mm-sea>div.bad{background:#8b1e34}.mm-sea span{font:700 30px Plex}
 #stage:has(#mmboard) #peopleBtn{bottom:232px;right:232px;width:118px;font-size:30px;border-width:3px}#stage:has(#mmboard) #peopleBtn small{font-size:26px}
 .mm-scene .face{font-size:130px!important}
+
+/* the five instruction headings, all on one TV screen */
+#screen.teach{gap:8px;padding-top:6px;padding-bottom:8px}
+.teach .steps li::before{width:68px;height:68px;font-size:44px;line-height:1.35}
+.teach .who-line{margin:-4px 0;line-height:1.3}

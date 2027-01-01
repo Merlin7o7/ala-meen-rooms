@@ -16,12 +16,12 @@ MORE.whoami = P(`
 المندي | أصلي من اليمن ومشهور عندنا~أنطبخ تحت الأرض أو في تنور~ريحتي دخان~رز ولحم أو دجاج
 الكبسة | لكل بيت طريقته فيني~أحيانًا أنقلب فوق الصحن~فيني بهارات ورز~أشهر أكلة على الغدا عندنا
 سبايدرمان | عمي قال لي كلمة ما أنساها~أشتغل مصور~لدغني شي صغير~أتشعلق بين العماير بالخيوط
-لوفي | خويي سياف يضيع دايم~أحب اللحم~أتمطط مثل المطاط~ألبس قبعة قش وأبي أصير ملك القراصنة
+لوفي | خويي السياف يضيع دايم~أحب اللحم~أتمطط مثل المطاط~ألبس قبعة قش وأبي أصير ملك القراصنة
 ماريو | بدايتي كنت نجار~أنقذ أميرة كل شوي~عندي أخو اسمه لويجي~سباك بشنب وطاقية حمرا
 الفورمولا ١ | كفراتي تتغير بثواني~عندي علم أسود وأبيض مربعات~لي سباق في جدة~سيارات سريعة بمقعد واحد
 كأس العالم | ما أنلعب إلا كل أربع سنين~أول مرة كانت في الأوروغواي~بتستضيفني السعودية ٢٠٣٤~كل منتخب يحلم يرفعني
 المكيف | أول ما اخترعوني كان عشان مطبعة~أقطّر موية~لي ريموت يختفي دايم~بدوني ما تنامون في الصيف
-الجوال الصامت | أهلك يكرهونني~أرتج أحيانًا وأحيانًا ولا حس~أضيع بين مخدات الكنبة~جوال ما يطلع صوت
+الجوال الصامت | أهلك ما يحبونني~أحيانًا أرتج وأحيانًا ولا حس~أضيع بين مخدات الكنبة~جوال ما يطلع صوت
 `);
 /** number questions whose answer does not change from year to year */
 MORE.closest = [
@@ -50,8 +50,8 @@ async function whoami(solo) {
       const open = solo ? S.people.filter(p => !out.has(p.id)) : teamIds().filter(k => !out.has(k));
       if (!open.length) break;
       const worth = (5 - shown) * 100;
-      scene(`<p class="kicker">مين أنا؟ · ${AR(i + 1)} من ${AR(total)} · تسوى ${AR(worth)}</p><ol class="clues">${clues.slice(0, shown).map(c => `<li>${c}</li>`).join("")}</ol>`, "cluescreen");
-      const r = await ask([["أحد عرف!", "buzz"], shown < 4 ? ["تلميحة زيادة", "more", "ghost"] : ["اكشف الجواب", "end", "ghost"]]);
+      scene(`<p class="kicker">مين أنا؟ · ${AR(i + 1)} من ${AR(total)} · نقاطها ${AR(worth)}</p><ol class="clues">${clues.slice(0, shown).map(c => `<li>${c}</li>`).join("")}</ol>`, "cluescreen");
+      const r = await ask([["أحد عرف!", "buzz"], shown < 4 ? ["تلميحة زيادة", "more", "ghost"] : ["اكشفوا الجواب", "end", "ghost"]]);
       if (r === "more") { shown++; Sound.tone(520, .12, "triangle", .2); continue; }
       if (r === "end") break;
       let w;
@@ -59,10 +59,10 @@ async function whoami(solo) {
       else w = await ask([...open.map(k => teamButton(k)), ["تراجع", -1, "ghost"]], "teams");
       if (w === null || w === -1) continue;
       if (await ask([["صح ✓", true, "yes"], ["غلط ✗", false, "no"]])) win = w;
-      else { out.add(solo ? w.id : w); Sound.no(); toast("غلط! ما يعيد"); }
+      else { out.add(solo ? w.id : w); Sound.no(); toast("غلط! ما له إعادة"); }
     }
     const worth = (5 - shown) * 100;
-    scene(`${win === null ? stamp("محد عرف", "no") : stamp("صح!", "yes")}<div class="answer">${answer}</div>${win === null ? "" : solo ? who(win, "happy", `<i>+${AR(worth)}</i>`) : plate(win, "happy", `<i>+${AR(worth)}</i>`)}`);
+    scene(`${win === null ? stamp("ما أحد عرف", "no") : stamp("صح!", "yes")}<div class="answer">${answer}</div>${win === null ? "" : solo ? who(win, "happy", `<i>+${AR(worth)}</i>`) : plate(win, "happy", `<i>+${AR(worth)}</i>`)}`);
     if (win !== null) solo ? soloAward({ [win.id]: worth }, "مين أنا؟") : award({ [win]: worth }, "مين أنا؟");
     await NEXT(i, total);
   }
@@ -80,7 +80,7 @@ async function order(solo) {
     const picked = [];
     while (picked.length < 4) {
       const left = four.map((_, n) => n).filter(n => !picked.includes(four[n]));
-      scene(`<p class="kicker">${label}</p><h2>قولوا ترتيبكم بالدور، والحكم يضغط</h2><ol class="sorted">${Array.from({ length: 4 }, (_, n) => `<li>${picked[n] ? picked[n][0] : "…"}</li>`).join("")}</ol>`, "orderscreen");
+      scene(`<p class="kicker">${label}</p><h2>قولوا ترتيبكم، والمضيف يضغط</h2><ol class="sorted">${Array.from({ length: 4 }, (_, n) => `<li>${picked[n] ? picked[n][0] : "…"}</li>`).join("")}</ol>`, "orderscreen");
       const n = await ask([...left.map(n => [four[n][0], n, "name"]), ...(picked.length ? [["تراجع", -1, "ghost"]] : [])], "names");
       n < 0 ? picked.pop() : picked.push(four[n]);
     }
@@ -124,16 +124,16 @@ async function closest(solo) {
 
 for (const g of [
   { id: "whoami", name: "مين أنا؟", color: "#c99bff", tag: "تلميحة ورا تلميحة", run: whoami,
-    what: ["اعرف الشي قبل غيرك، وكل ما عرفت بدري كسبت أكثر.", ["تطلع تلميحة وحدة، وأنا أقول «أنا».", "اللي يعرف يصيح، والحكم يضغط.", "محد عرف؟ تلميحة زيادة. غلطت؟ تطلع من السؤال."], "من أول تلميحة ٤٠٠، وتنقص ١٠٠ مع كل وحدة.", "أربعة أسئلة أو ستة.", ["«عندي ثلاثة قلوب…»", "«الأخطبوط!»", "الحكم يضغط «صح».", "+٣٠٠."]] },
+    what: ["اعرف الشي قبل غيرك. بدري = نقاط أكثر.", ["تطلع تلميحة، وبعدها تلميحة.", "عرفتها؟ قول «أنا». والمضيف يضغط.", "ما أحد عرف؟ تلميحة زيادة. غلطت؟ تطلع من السؤال."], "أول تلميحة ٤٠٠ نقطة. وتنقص ١٠٠ مع كل تلميحة.", "٤ أسئلة أو ٦.", ["«عندي ثلاثة قلوب…»", "«الأخطبوط!»", "المضيف يضغط «صح».", "+٣٠٠."]] },
   { id: "order", name: "رتّبها", color: "#6ee7b7", tag: "مين قبل مين؟", run: order,
-    what: ["رتّب أربعة أشياء صح.", ["تطلع أربعة أشياء ومعها طريقة الترتيب.", "عندكم ٤٥ ثانية تتفقون.", "قولوا الترتيب بالدور، والحكم يضغط."], "كل شي في مكانه ١٠٠ · الأربعة كلها +١٠٠.", "دور لكل فريق أو دورين.", ["من الأقدم للأحدث:", "توحيد المملكة، الهبوط على القمر…", "ثلاثة في مكانها.", "+٣٠٠."]],
-    soloWhat: { end: "أربعة أدوار أو ستة، واحد بالدور." } },
+    what: ["رتّبوا ٤ أشياء صح.", ["تطلع ٤ أشياء، ومعها طريقة الترتيب.", "لكم ٤٥ ثانية تتفقون.", "قولوا الترتيب، والمضيف يضغط."], "كل شي في مكانه ١٠٠ نقطة. الأربعة كلها: ١٠٠ زيادة.", "لكل فريق دور أو دورين.", ["من الأقدم للأحدث:", "توحيد المملكة، الهبوط على القمر…", "٣ في مكانها.", "+٣٠٠."]],
+    soloWhat: { end: "٤ أدوار أو ٦، ولاعب واحد كل دور." } },
   { id: "closest", name: "الأقرب يكسب", color: "#ff8f8f", tag: "خمّن الرقم", run: closest,
-    what: ["قول رقم أقرب من غيرك.", ["يطلع سؤال جوابه رقم.", "كل واحد يقول رقمه بالترتيب، والحكم يكتبه.", "ينكشف الجواب، والأقرب يكسب."], "الأقرب ٣٠٠ · بالضبط ٥٠٠.", "أربعة أسئلة أو ستة.", ["«كم مفتاح في البيانو؟»", "الصقور: ٧٠", "البعارين: ٩٠", "الجواب ٨٨: البعارين +٣٠٠."]] },
+    what: ["قول رقم أقرب من غيرك.", ["يطلع سؤال جوابه رقم.", "كل واحد يقول رقمه، والمضيف يكتبه.", "ينكشف الجواب، والأقرب يكسب."], "الأقرب ٣٠٠ نقطة. وبالضبط ٥٠٠.", "٤ أسئلة أو ٦.", ["«كم مفتاح في البيانو؟»", "الصقور: ٧٠", "البعارين: ٩٠", "الجواب ٨٨: البعارين ٣٠٠ نقطة."]] },
 ]) {
   const [goal, steps, score, end, example] = g.what;
   addGame({ id: g.id, name: g.name, color: g.color, tag: g.tag,
-    how: { who: g.id === "order" ? "كل فريق بدوره، ويتشاور." : "كل الفرق.", goal, steps, score, end, example }, run: () => g.run(false) },
+    how: { who: g.id === "order" ? "كل فريق بدوره، ويتشاور." : "كل الفرق تلعب.", goal, steps, score, end, example }, run: () => g.run(false) },
   { type: g.id === "order" ? "one" : "solo",
-    how: { who: g.id === "order" ? "لاعب بالدور، لحاله قدام المجلس." : g.id === "closest" ? "أربعة لاعبين في كل سؤال، بالدور." : "كل واحد لنفسه.", goal, steps, score, end: g.soloWhat?.end || end, example }, run: () => g.run(true) });
+    how: { who: g.id === "order" ? "لاعب بالدور، لحاله قدّام المجلس." : g.id === "closest" ? "٤ لاعبين في كل سؤال، بالدور." : "كل لاعب لحاله.", goal, steps, score, end: g.soloWhat?.end || end, example }, run: () => g.run(true) });
 }

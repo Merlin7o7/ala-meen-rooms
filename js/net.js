@@ -33,7 +33,7 @@ const Net = (() => {
   }
 
   let db, offset = 0;
-  const load = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("تعذّر الاتصال")); document.head.appendChild(s); });
+  const load = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("ما قدرنا نتصل")); document.head.appendChild(s); });
   return Object.assign(api, {
     async init() {
       const v = "https://www.gstatic.com/firebasejs/13.5.1/firebase-";

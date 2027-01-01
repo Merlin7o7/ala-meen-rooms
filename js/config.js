@@ -9,4 +9,4 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "479992201557",
   appId: "1:479992201557:web:29fa5129054e0d34732fdc",
 };
-window.BUILD = "ece0d759ec";   // stamped by tools/publish_rooms.py, so the TV and every phone run the same version
+window.BUILD = "efaac1ac08";   // stamped by tools/publish_rooms.py, so the TV and every phone run the same version

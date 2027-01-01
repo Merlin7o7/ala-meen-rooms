@@ -42,7 +42,7 @@ async function openRoom() {
     Net.on(Room.path("meta/host"), v => { Room.host = v || ""; paintPeople(); }),
     Net.on(Room.path("press"), pressed),
   ];
-  Net.onLine(on => { if (!on) return toast("انقطع الاتصال… نرجّعه"); Net.set(Room.path("meta/tvOn"), true); Net.onDrop(Room.path("meta/tvOn"), false); });
+  Net.onLine(on => { if (!on) return toast("انقطع النت… نرجّعه"); Net.set(Room.path("meta/tvOn"), true); Net.onDrop(Room.path("meta/tvOn"), false); });
 }
 async function removePhone(uid) {
   await Net.set(Room.path(`kicked/${uid}`), true);
@@ -72,8 +72,8 @@ new MutationObserver(() => { clearTimeout(ctlTimer); ctlTimer = setTimeout(publi
 /* ---------- the people button: remove someone, or hand the host buttons to a phone ---------- */
 function paintPeople() {
   const box = $("#people .list");
-  if (box) box.innerHTML = Object.entries(Room.players).map(([uid, p]) => `<p><b>${Object.values(p?.seats || {}).map(s => esc(s.name)).join(" و")}${p.on === false ? " (فاصل)" : ""}</b>
-    <button data-host="${uid}">${Room.host === uid ? "هو الحكم ✓" : "خلّه الحكم"}</button><button data-kick="${uid}">شيله</button></p>`).join("") || "<p>ما دخل أحد للحين</p>";
+  if (box) box.innerHTML = Object.entries(Room.players).map(([uid, p]) => `<p><b>${Object.values(p?.seats || {}).map(s => esc(s.name)).join(" و")}${p.on === false ? " (فصل)" : ""}</b>
+    <button data-host="${uid}">${Room.host === uid ? "المضيف ✓" : "اختاره مضيف"}</button><button data-kick="${uid}">إخراج</button></p>`).join("") || "<p>ما دخل أحد للحين</p>";
   box?.querySelectorAll("[data-host]").forEach(b => b.onclick = () => Net.set(Room.path("meta/host"), Room.host === b.dataset.host ? "" : b.dataset.host));
   box?.querySelectorAll("[data-kick]").forEach(b => b.onclick = () => removePhone(b.dataset.kick));
   clearTimeout(ctlTimer); ctlTimer = setTimeout(publishControls, 60);
@@ -94,25 +94,34 @@ function peopleButton(show) {
 
 /* ---------- lobby ---------- */
 function qr(text) { const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); }
-async function lobby(min = 3, need = "مين الأطرش يبي ثلاثة على الأقل") {
+async function lobby(min = 3, need = "مين الأطرش يبي ٣ لاعبين على الأقل") {
   setStage("home");
-  view(`<h1>ادخلوا بجوالاتكم</h1><div class="lobby"><div class="qr">${qr(PLAY_URL())}</div><div>
-    <p>صوّروا المربع بكاميرا الجوال</p><div class="code" dir="ltr">${Room.code}</div><h2 id="count"></h2></div></div><div class="chips" id="chips"></div>
-    <p class="small">اضغطوا على 👥 تحت: تشيلون أحد أو تخلّون جوال هو الحكم</p>`, "lobbyscreen");
-  tell("أنت داخل ✓ طالع التلفزيون");
+  view(`<h1>ادخلوا اللعبة من جوالاتكم</h1><div class="lobby"><div class="qr">${qr(PLAY_URL())}</div><div>
+    <p>وجّهوا كاميرا الجوال على المربع.</p><div class="code" dir="ltr">${Room.code}</div><h2 id="count"></h2></div></div><div class="chips" id="chips"></div>
+    <p class="small">تبون مضيف؟ اضغطوا 👥 واختاروا جوال.</p>`, "lobbyscreen");
+  tell("وصلت ✓ عيونك على التلفزيون");
   const paint = () => {
     const list = seats(), chips = $("#chips");
     if (!chips) return;
     chips.innerHTML = list.map(s => `<div class="pchip ${s.on ? "" : "off"}">${face_(s)}</div>`).join("");
-    $("#count").textContent = list.length ? `دخل ${AR(list.length)}` : "ننتظركم…";
+    $("#count").textContent = list.length ? `دخلوا: ${AR(list.length)}` : "ننتظر أول لاعب…";
   };
   Room.changed = paint; paint();
   while (true) {
-    const c = await ask([["يلا نبدأ", "go"], ["الرئيسية", "home", "ghost"]]);
+    const c = await ask([["ابدأوا اللعب", "go"], ["ارجعوا للبداية", "home", "ghost"]]);
     if (c === "home") return false;
     if (seats().length >= min) { Room.changed = null; return true; }
     toast(need);
   }
+}
+
+/** publish the names still to answer; «ننتظر سعد ودانة» on the phones that finished */
+let waitingShown = "";
+function showWaiting(names) {
+  const text = names.length > 3 ? qty(names.length, ["لاعب واحد", "لاعبين", "لاعبين", "لاعب"]) : names.join(" و");
+  if (text === waitingShown) return;
+  waitingShown = text;
+  Net.set(Room.path("screen/wait"), text || null).catch(() => {});
 }
 
 /* ---------- one phone step: send each seat its task, show who has answered, move on the moment everyone has ---------- */
@@ -128,19 +137,20 @@ async function collect(step, people, taskFor, head, secs = 20) {
     const done = got(), chips = $("#chips");
     if (!chips) return;
     chips.innerHTML = people.map(s => `<div class="pchip ${s.sid in done ? "done" : ""} ${Room.players[s.uid]?.on === false ? "off" : ""}">${face_(s, s.sid in done ? "happy" : "plain")}</div>`).join("");
-    $("#count").textContent = `جاوب ${AR(Object.keys(done).length)} من ${AR(people.length)}`;
+    $("#count").textContent = `${AR(Object.keys(done).length)} من ${AR(people.length)} جاوبوا`;
+    showWaiting(people.filter(s => !(s.sid in done)).map(s => s.name));
     if (people.every(s => s.sid in done || !Room.players[s.uid])) full();
   };
   Room.changed = paint; paint();
   while (true) {
-    const r = await Promise.race([all.then(() => "all"), clock.done.then(() => "time"), ask([["+١٠ ثواني", "more", "ghost"], ["كمّلوا بدونهم", "skip", "ghost"]])]);
+    const r = await Promise.race([all.then(() => "all"), clock.done.then(() => "time"), ask([["زيدوا ١٠ ثواني", "more", "ghost"], ["كمّلوا بدونهم", "skip", "ghost"]])]);
     $("#screen .act")?.remove();
     if (r !== "more") break;
     clock.add(10);
     for (const s of people) boxes[s.uid][s.seat].until += 10000;
     await Promise.all(Object.entries(boxes).map(([uid, v]) => Net.set(Room.path(`inbox/${uid}`), v)));
   }
-  clock.stop(); Room.changed = null;
+  clock.stop(); Room.changed = null; showWaiting([]);
   const result = got();
   await Promise.all(Object.keys(boxes).map(uid => Net.remove(Room.path(`inbox/${uid}`))));
   return result;
@@ -149,23 +159,23 @@ async function collect(step, people, taskFor, head, secs = 20) {
 /* ---------- مين الأطرش: how to play, one idea per screen ---------- */
 const phonePic = (text, cls = "") => `<div class="phone ${cls}"><i></i><p>${text}</p></div>`;
 const ATRASH_SLIDES = [
-  () => `<h2>الهدف</h2><h1>واحد منكم جاه سؤال غير… وهو ما يدري. اكشفوه!</h1><div class="phones">${phonePic("كم ساعة تنام؟")}${phonePic("كم ساعة تنام؟")}${phonePic("كم ساعة تقعد على الجوال؟", "odd")}${phonePic("كم ساعة تنام؟")}</div>`,
-  () => `<h2>وش يصير</h2><ol class="big"><li>📱 كل واحد يوصله سؤال على جواله</li><li>⌨️ تكتب جوابك (عندك ٢٠ ثانية)</li><li>📺 التلفزيون يعرض كل الأجوبة مع الأسماء</li><li>🗣️ تتناقشون بصوت عالي</li><li>🗳️ كل واحد يصوّت بالسر من جواله</li><li>🥁 ينكشف الأطرش</li></ol>`,
-  () => `<h2>أنت وش تسوي؟</h2><div class="roles"><div><b>🙂 كل لاعب</b><p>اقرأ سؤالك لحالك. اكتب جواب قصير. لا تقول سؤالك لأحد لين يطلع على التلفزيون.</p></div><div><b>🤔 لو طلعت أنت الأطرش</b><p>بتعرف لما ينكشف سؤال الأغلبية ويطلع غير سؤالك. اشرح جوابك كأنه لنفس سؤالهم، وصوّت على غيرك.</p></div><div><b>🎤 الحكم</b><p>يضغط «التالي» و«نصوّت». ويقدر يلعب معكم.</p></div></div>`,
-  () => `<h2>كيف تكسب نقاط</h2><div class="roles two"><div><b>🎯 صوّتّ على الأطرش صح</b><em>+٢٠٠</em></div><div><b>🕵️ كنت الأطرش وما كشفوك</b><em>+٣٠٠</em></div></div><p>مثال: ٧ لاعبين والأطرش سعد. صوّت عليه اثنين بس من الستة: كل واحد من الاثنين +٢٠٠، وسعد +٣٠٠ لأنه ما صادوه أغلبهم.</p>`,
-  () => `<h2>وش يخسّرك ومتى تخلص</h2><ol class="big"><li>⏳ ما جاوبت في الوقت؟ تروح عليك هالمرة بس</li><li>➖ ما فيه خصم نقاط</li><li>🙅 ما تقدر تصوّت على نفسك</li><li>🛟 الأطرش ينجو لو صوّت عليه أقل من النص</li><li>🏁 ثلاث جولات، واللي نقاطه أكثر يفوز</li></ol>`,
-  () => `<h2>مثال جولة كاملة</h2><p>الأغلبية سؤالهم: «كم كوب قهوة تشرب في اليوم؟» · سعد سؤاله: «كم مرة تشيك جوالك في الساعة؟»</p><div class="answers ex"><div><span>نوف</span><b>ثلاثة</b></div><div><span>فهد</span><b>كوبين</b></div><div class="odd"><span>سعد</span><b>أربعين!</b></div><div><span>دانة</span><b>ولا كوب</b></div></div><p>الكل: «أربعين كوب يا سعد؟!» · صوّتوا عليه الثلاثة: كل واحد +٢٠٠</p>`,
+  () => `<h2>وش الهدف؟</h2><h1>اكشفوا اللاعب اللي وصله سؤال غير.</h1><div class="phones">${phonePic("كم ساعة تنام؟")}${phonePic("كم ساعة تنام؟")}${phonePic("كم ساعة تقعد على الجوال؟", "odd")}${phonePic("كم ساعة تنام؟")}</div>`,
+  () => `<h2>كيف نلعب؟</h2><ol class="big"><li>📱 سؤالك على جوالك، وهو سر.</li><li>⌨️ لك ٢٠ ثانية تكتب جواب قصير.</li><li>📺 التلفزيون يعرض الأجوبة وسؤال الأغلبية.</li><li>🗣️ تناقشوا ٩٠ ثانية: جواب مين ما يركب؟</li><li>🗳️ كل لاعب يصوّت بالسر من جواله.</li><li>🥁 ينكشف الأطرش.</li></ol>`,
+  () => `<h2>وش أسوي أنا؟</h2><div class="roles"><div><b>🙂 كل اللاعبين</b><p>سؤالك سر لين يطلع على التلفزيون. لا أحد يقوله، ولا يسأل عن سؤال غيره.</p></div><div><b>🤔 الأطرش</b><p>سؤال التلفزيون غير سؤالك؟ أنت الأطرش. جوابك يبان لسؤالهم، وصوتك على غيرك.</p></div><div><b>🎤 المضيف</b><p>يمشّي الشاشات ويفتح التصويت. ويلعب معكم.</p></div></div>`,
+  () => `<h2>كيف أكسب نقاط؟</h2><div class="roles two"><div><b>🎯 صوتك على الأطرش</b><em>+٢٠٠</em></div><div><b>🕵️ أطرش ونجا</b><em>+٣٠٠</em></div></div><p>مثال: ٧ لاعبين، وسعد الأطرش. صوّت عليه لاعبين من ٦. لكل واحد منهم ٢٠٠ نقطة. وسعد نجا وله ٣٠٠ نقطة.</p>`,
+  () => `<h2>انتبه</h2><h1>لا أحد يقول سؤاله أو يسأل عن سؤال غيره.</h1><ol class="big"><li>⏳ خلص وقتك؟ تفوتك هالمرة بس.</li><li>➖ ما فيه خصم نقاط.</li><li>🙅 اسمك ما يطلع لك في التصويت.</li><li>🛟 ينجو الأطرش لو صوّت عليه أقل من النص.</li><li>🏁 بعد ٣ جولات، أكثر نقاط يفوز.</li></ol>`,
+  () => `<h2>مثال: جولة كاملة</h2><p>سؤال الأغلبية: «كم فنجال قهوة تشرب في اليوم؟» · سؤال سعد: «كم مرة تفتح جوالك في الساعة؟»</p><div class="answers ex"><div><span>نوف</span><b>٣</b></div><div><span>فهد</span><b>٢</b></div><div class="odd"><span>سعد</span><b>٤٠!</b></div><div><span>دانة</span><b>١</b></div></div><p>المجلس كله: «أربعين فنجال يا سعد؟!» · الثلاثة صوّتوا على سعد: لكل واحد ٢٠٠ نقطة. لو ما صوّت عليه إلا نوف، ينجو سعد: ٢٠٠ لنوف و٣٠٠ له.</p>`,
 ];
 async function instructions() {
   for (let i = 0; i < ATRASH_SLIDES.length; i++) {
     view(`${ATRASH_SLIDES[i]()}<p class="dots">${ATRASH_SLIDES.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</p>`, "slide");
-    tell("اسمعوا الشرح على التلفزيون 👀");
+    tell("اسمعوا الشرح من التلفزيون 👀");
     const c = await ask([["التالي", 1], ...(i ? [["السابق", -1, "ghost"]] : []), ["تخطّوا الشرح", "skip", "ghost"]]);
     if (c === "skip") break;
     if (c === -1) i -= 2;
   }
-  view(`<h1>نجرّب جولة؟</h1><p>جولة تجريبية، ما تنحسب نقاطها</p>`, "slide");
-  return await ask([["يلا نجرّب", true], ["ابدأوا على طول", false, "ghost"]]);
+  view(`<h1>تبون جولة تجربة؟</h1><p>نقاطها ما تنحسب.</p>`, "slide");
+  return await ask([["جرّبوا جولة", true], ["ابدأوا اللعب الحقيقي", false, "ghost"]]);
 }
 
 /* ---------- a round ---------- */
@@ -173,30 +183,30 @@ async function atrashRound(n, practice) {
   const people = seats();
   if (people.length < 3) return false;
   const [pair] = draw("atrash", CONTENT.atrash), flip = rnd(2), main = pair[flip], odd = pair[1 - flip], deaf = pickOne(people);
-  const label = practice ? "جولة تجريبية" : `الجولة ${AR(n)} من ٣`, step = s => `${practice ? "p" : "r" + n}-${s}-${Date.now().toString(36)}`;
+  const label = practice ? "جولة تجربة" : `الجولة ${AR(n)} من ٣`, step = s => `${practice ? "p" : "r" + n}-${s}-${Date.now().toString(36)}`;
   setStage("atrash");
-  tell("جاوب على سؤالك 📱", { round: label });
+  tell("سؤالك وصل على جوالك 📱", { round: label });
   const answers = await collect(step("a"), people, s => ({ type: "text", q: s.sid === deaf.sid ? odd : main }),
-    `<p class="kicker">${label}</p><h1>شوفوا جوالاتكم وجاوبوا</h1><p>لحالك، وبدون ما تقول السؤال</p>`);
-  if (Object.keys(answers).length < 2) { view(`<h1>ما وصلت أجوبة كافية</h1><p>نعيدها بسؤال ثاني</p>`); await go("نعيد"); return atrashRound(n, practice); }
+    `<p class="kicker">${label}</p><h1>جاوبوا من جوالاتكم</h1><p>بالسر، ولا أحد يقول سؤاله.</p>`);
+  if (Object.keys(answers).length < 2) { view(`<h1>ما وصلت أجوبة كفاية</h1><p>نعيد الجولة بسؤال ثاني.</p>`); await go("أعيدوا الجولة"); return atrashRound(n, practice); }
   const size = people.length > 12 ? "many" : people.length > 6 ? "mid" : "";
-  view(`<p class="kicker">سؤال الأغلبية: «${main}»</p><div class="answers ${size}">${people.map((s, i) => `<div style="--d:${i * .12}s"><span>${esc(s.name)}</span><b>${esc(answers[s.sid] ?? "…")}</b></div>`).join("")}</div><h2>مين جوابه ما يركب؟ تناقشوا!</h2>`, "waitscreen");
-  Sound.sting("atrash"); tell("تناقشوا بصوت عالي 🗣️ مين جوابه ما يركب؟", { round: label });
-  await timed(90, [["نصوّت", 1]]);
-  tell("صوّت بالسر 🗳️", { round: label });
+  view(`<p class="kicker">سؤال الأغلبية: «${main}»</p><div class="answers ${size}">${people.map((s, i) => `<div style="--d:${i * .12}s"><span>${esc(s.name)}</span><b>${esc(answers[s.sid] ?? "…")}</b></div>`).join("")}</div><h2>جواب مين ما يركب؟ تناقشوا!</h2>`, "waitscreen");
+  Sound.sting("atrash"); tell("تناقشوا بصوت عالي 🗣️ جواب مين ما يركب؟", { round: label });
+  await timed(90, [["افتحوا التصويت", 1]]);
+  tell("صوتك سر على جوالك 🗳️", { round: label });
   const votes = await collect(step("v"), people, s => ({ type: "pick", q: "مين الأطرش؟", options: people.filter(x => x.sid !== s.sid).map(x => ({ id: x.sid, name: x.name })) }),
     `<p class="kicker">${label}</p><h1>صوّتوا من جوالاتكم</h1><p>سؤال الأغلبية: «${main}»</p>`);
   tell("عيونك على التلفزيون 👀", { round: label });
-  view(`<h1>الأطرش هو…</h1>`, "dim"); await drum(2200);
+  view(`<h1>والأطرش…</h1>`, "dim"); await drum(2200);
   const on = s => Object.values(votes).filter(v => v === s.sid).length;
   const others = Object.entries(votes).filter(([k]) => k !== deaf.sid), caught = others.filter(([, v]) => v === deaf.sid).map(([k]) => k);
   const escaped = others.length > 0 && caught.length * 2 < others.length;
-  view(`${stamp(esc(deaf.name), "gold")}<p>سؤاله كان: «${odd}»</p><div class="tally">${[...people].sort((a, b) => on(b) - on(a)).filter(s => on(s) || s.sid === deaf.sid).slice(0, 6).map(s => `<div class="${s.sid === deaf.sid ? "deaf" : ""}"><b>${esc(s.name)}</b><i style="--n:${on(s)}"></i><em>${AR(on(s))}</em></div>`).join("")}</div><h2>${escaped ? "نجا الأطرش!" : "انكشف!"}</h2>`, "waitscreen");
+  view(`${stamp(esc(deaf.name), "gold")}<p>سؤاله كان: «${odd}»</p><div class="tally">${[...people].sort((a, b) => on(b) - on(a)).filter(s => on(s) || s.sid === deaf.sid).slice(0, 6).map(s => `<div class="${s.sid === deaf.sid ? "deaf" : ""}"><b>${esc(s.name)}</b><i style="--n:${on(s)}"></i><em>${AR(on(s))}</em></div>`).join("")}</div><h2>${escaped ? "الأطرش نجا!" : "انكشف الأطرش!"}</h2>`, "waitscreen");
   Sound.yes(); confetti(escaped ? 40 : 90);
-  await go("النقاط");
+  await go("شوفوا النقاط");
   const delta = {};
   for (const k of caught) delta[k] = { pts: 200, why: "كشف الأطرش" };
-  if (escaped) delta[deaf.sid] = { pts: 300, why: "الأطرش ونجا" };
+  if (escaped) delta[deaf.sid] = { pts: 300, why: "أطرش ونجا" };
   if (!practice) for (const [k, d] of Object.entries(delta)) Room.data.scores[k] = (Room.data.scores[k] || 0) + d.pts;
   if (!practice) { Room.data.round = n; Room.keep(); }
   await standingsTV(delta, practice);
@@ -205,18 +215,18 @@ async function atrashRound(n, practice) {
 async function standingsTV(delta, practice, last) {
   const list = seats().map(s => ({ ...s, score: Room.data.scores[s.sid] || 0, d: delta[s.sid] })).sort((a, b) => b.score - a.score);
   const top = list.filter(s => s.score === list[0]?.score && s.score > 0);
-  const head = practice ? "هذي كانت تجربة، ما انحسبت" : !top.length ? "ولا نقطة للحين" : `${last ? "الفايز" : "المتصدر"}: ${top.map(s => esc(s.name)).join(" و")} بـ ${AR(top[0].score)} نقطة`;
+  const head = practice ? "هذي تجربة، وما انحسبت" : !top.length ? "ما أحد أخذ نقاط للحين" : `${last ? "الفايز" : "المتصدر"}: ${top.map(s => esc(s.name)).join(" و")} بـ${AR(top[0].score)} نقطة`;
   view(`<h1>${head}</h1><ol class="ranks ${list.length > 10 ? "two" : ""}">${list.map(s => `<li>${hero(s.hero, top.some(t => t.sid === s.sid) ? "happy" : "plain")}<b>${esc(s.name)}</b><i>${s.d ? `+${AR(s.d.pts)} ${s.d.why}` : ""}</i><span>${AR(s.score)}</span></li>`).join("")}</ol>`, "waitscreen");
-  tell(practice ? "خلصت التجربة. الحين الجد 👀" : "شوف ترتيبك على التلفزيون 🏆");
+  tell(practice ? "خلصت التجربة. الحين الجد 👀" : "شوفوا الترتيب على التلفزيون 🏆");
   if (last) { Sound.fanfare(); confetti(220); return; }
-  await go(practice ? "يلا نبدأ الجد" : "اللي بعده");
+  await go(practice ? "ابدأوا الجد" : "كمّلوا");
 }
 
 /* ---------- the whole phone night (step 1: مين الأطرش only) ---------- */
 async function phonesNight() {
   const mine = ++token;
   S = null; $("#menuBtn").hidden = true; paintBar(); setStage("home");
-  if (!Net.ready()) { view(`<h1>الغرف ما تفعّلت للحين</h1><p>باقي ربط خدمة الاتصال. شوف ملف SETUP-FIREBASE</p>`); await go("رجوع"); return home(); }
+  if (!Net.ready()) { view(`<h1>الغرف مو جاهزة</h1><p>ناقص ربط الاتصال. افتحوا ملف SETUP-FIREBASE.</p>`); await go("رجوع"); return home(); }
   try {
     view(`<h1>نجهّز الغرفة…</h1>`);
     await openRoom();
@@ -231,12 +241,12 @@ async function phonesNight() {
       if (!await atrashRound(Room.data.round + 1) && !await lobby()) return leaveRooms();
     }
     await standingsTV({}, false, true);
-    const again = await ask([["ثلاث جولات ثانية", true], ["الرئيسية", false, "ghost"]]);
+    const again = await ask([["العبوا ٣ جولات ثانية", true], ["ارجعوا للبداية", false, "ghost"]]);
     Room.data.round = 0; Room.data.scores = {}; Room.keep();
     return again ? phonesNight() : leaveRooms();
   } catch (e) {
     if (e instanceof Quit || mine !== token) return;
-    console.error(e); view(`<h1>ما قدرنا نتصل</h1><p dir="ltr">${esc(e.message)}</p>`);
+    console.error(e); view(`<h1>ما قدرنا نتصل بالنت</h1><p dir="ltr">${esc(e.message)}</p>`);
     await go("رجوع"); leaveRooms();
   }
 }

@@ -5,9 +5,9 @@ const DALLAH_PRICE = 300;
 const B = { fast: false, skip: false };
 const STEPS = [6, 4, 3], STEPS_REST = 2, EXTRA_MAX = 3, EXTRA_COST = 100;
 const KIND = {
-  personal: { name: "شخصية", color: "#12a982" },
-  duel: { name: "مبارزة", color: "#e0314d" },
-  everyone: { name: "للجميع", color: "#7049f0" },
+  personal: { name: "لك لحالك", color: "#12a982" },
+  duel: { name: "تحدّي", color: "#e0314d" },
+  everyone: { name: "للكل", color: "#7049f0" },
   points: { name: "نقاط", color: "#ffc933" },
   start: { name: "البداية", color: "#fff6e0" },
 };
@@ -123,7 +123,7 @@ function hud(top = "", mid = "") {
 /** something is happening to one player */
 function panel(p, html) { follow(p.node); hud("", `<div class="bpanel"><div class="turnname" style="--c:${color(p.team)}">دور ${esc(p.name)}</div>${html}</div>`); }
 /** a result that moves on by itself; the host can tap to go sooner */
-async function beat(label = "يلا", ms = 3200) {
+async function beat(label = "كمّلوا", ms = 3200) {
   await Promise.race([go(label), sleep(B.skip ? 1200 : B.fast ? ms / 2 : ms)]);
   $("#screen .act")?.remove();
 }
@@ -167,7 +167,7 @@ async function back(p, n) {
 /** everybody moves at once, one tile per beat, so sixteen take no longer than two */
 async function moveAll() {
   const bd = S.board;
-  overview(); hud(`<h1>تحركوا…</h1>`);
+  overview(); hud(`<h1>تحركوا!</h1>`);
   while (bd.pawns.some(p => bd.moves[p.id].left > 0)) {
     for (const p of bd.pawns) {
       const m = bd.moves[p.id];
@@ -196,13 +196,13 @@ function moveDallah() {
 }
 async function offerDallah(p) {
   const t = T(p.team);
-  if (S.people[p.id].score < DALLAH_PRICE) { panel(p, `${emblem("dallah", "huge")}<h2>وصلتوا الدلّة… بس ما معكم ${AR(DALLAH_PRICE)}</h2>`); Sound.ooh(); await beat("يا خسارة", 2200); hud(tag(p)); return; }
-  panel(p, `${emblem("dallah", "huge")}<h1>الدلّة الذهبية!</h1><p>تشترونها بـ ${AR(DALLAH_PRICE)} نقطة؟</p>`); Sound.sting("gold");
-  if (!await ask([["نشتريها!", true, "gold"], ["لا", false, "ghost"]])) { hud(tag(p)); return; }
+  if (S.people[p.id].score < DALLAH_PRICE) { panel(p, `${emblem("dallah", "huge")}<h2>وصلتوا الدلّة، ونقاطكم أقل من ${AR(DALLAH_PRICE)}</h2>`); Sound.ooh(); await beat("للأسف…", 2200); hud(tag(p)); return; }
+  panel(p, `${emblem("dallah", "huge")}<h1>الدلّة الذهبية!</h1><p>الدلّة بـ${AR(DALLAH_PRICE)} نقطة. تبون تشترونها؟</p>`); Sound.sting("gold");
+  if (!await ask([["اشتروا الدلّة", true, "gold"], ["لا، خلّوا النقاط", false, "ghost"]])) { hud(tag(p)); return; }
   boardPoints(p.team, -DALLAH_PRICE, p); t.dallah++; S.people[p.id].dallah++; paintBar();
   S.board.dallah_bought = (S.board.dallah_bought || 0) + 1;
   paintPawns({ [p.id]: "happy" }); confetti(150); Sound.fanfare();
-  panel(p, `${emblem("dallah", "huge")}<h1>${esc(soloNight() ? p.name : t.name)}: ${AR(soloNight() ? S.people[p.id].dallah : t.dallah)} دلال</h1><p>الدلّة تنتقل لمكان ثاني…</p>`); await beat("يلا", 2000);
+  panel(p, `${emblem("dallah", "huge")}<h1>${esc(soloNight() ? p.name : t.name)}: ${AR(soloNight() ? S.people[p.id].dallah : t.dallah)} دلال</h1><p>الدلّة تنتقل لخانة ثانية…</p>`); await beat("كمّلوا", 2000);
   moveDallah(); overview(); hud(); await wait(1400); follow(p.node); hud(tag(p));
 }
 
@@ -224,15 +224,15 @@ async function landAll() {
   }
   if (quick.length) {
     overview(); paintPawns(Object.fromEntries(quick.map(p => [p.id, "happy"])));
-    hud(`<h1>${cap ? "" : "جولة هادية: "}+${AR(50)} لـ${quick.length === bd.pawns.length ? "الكل" : "الباقين"}</h1>`); Sound.coin(); await beat("يلا", 2600);
+    hud(`<h1>${cap ? "" : "جولة هادية: "}+${AR(50)} لـ${quick.length === bd.pawns.length ? "الكل" : "الباقين"}</h1>`); Sound.coin(); await beat("كمّلوا", 2600);
   }
 }
 
 async function boardRules() {
   setStage("gold");
-  view(`${titleArt("لوحة " + MAP.name, "dallah", "#ffc933")}<p class="goal">اجمعوا أكثر دلال. والنقاط تفصل عند التعادل.</p><ol class="steps" style="--c:#ffc933"><li>ما فيه نرد. تلعبون اللعبة أول، وترتيبك فيها هو خطواتك: ${AR(STEPS[0])} للأول، ${AR(STEPS[1])} للثاني، ${AR(STEPS[2])} للثالث، ${AR(STEPS_REST)} للباقين.</li><li>تقدرون تشترون لين ${AR(EXTRA_MAX)} خطوات زيادة بالنقاط.</li><li>مرّيتوا على الدلّة ومعكم ${AR(DALLAH_PRICE)} نقطة؟ تشترونها، وتنتقل لمكان ثاني.</li></ol>
-    <p class="score">أخضر لك · أحمر مبارزة · بنفسجي للجميع · أصفر نقاط · وكل معلم له حدثه</p><p class="special">المتأخر في الترتيب ياخذ خطوة هدية، والمتصدر يدفع أكثر على الخطوة.</p>`, "teach");
-  await go("يلا نلعب");
+  view(`${titleArt("لوحة " + MAP.name, "dallah", "#ffc933")}<p class="goal">اجمعوا أكثر دلال. تعادلتوا؟ أكثر نقاط يفوز.</p><ol class="steps" style="--c:#ffc933"><li>العبوا اللعبة. ترتيبكم هو خطواتكم: ${AR(STEPS[0])} للأول، ${AR(STEPS[1])} للثاني، ${AR(STEPS[2])} للثالث، ${AR(STEPS_REST)} للباقين.</li><li>لكم تشترون لين ${AR(EXTRA_MAX)} خطوات زيادة بالنقاط.</li><li>عدّيتوا الدلّة ومعكم ${AR(DALLAH_PRICE)} نقطة؟ لكم تشترونها.</li></ol>
+    <p class="score">أخضر لك لحالك · أحمر تحدّي · بنفسجي للكل · أصفر نقاط · كل مكان له لعبة خاصة</p><p class="special">الأخير له خطوة زيادة ببلاش. والأول يدفع أكثر على الخطوة.</p>`, "teach");
+  await go("ابدأوا اللعب");
 }
 
 /* ---------- one board turn: show the steps earned, let players buy more, move everyone, resolve ---------- */
@@ -252,22 +252,22 @@ const stepCost = p => (soloNight() ? p.id === personRank()[0].id : p.team === le
 async function planMoves() {
   const bd = S.board, spent = {};
   const paint = () => {
-    hud("", `<div class="moves n${Math.min(16, bd.pawns.length)}"><h1>خطواتكم</h1><div class="movegrid">${bd.pawns.map(p => {
+    hud("", `<div class="moves n${Math.min(16, bd.pawns.length)}"><h1>كم خطوة؟</h1><div class="movegrid">${bd.pawns.map(p => {
       const m = bd.moves[p.id], n = m.base + m.extra, cost = stepCost(p);
-      return `<div style="--c:${color(p.team)}">${hero(p.hero, m.base >= STEPS[0] ? "happy" : "plain")}<b>${esc(p.name)}</b><em>${m.base ? AR(n) : "يرتاح"}</em>${m.base ? `<span><button data-less="${p.id}" ${m.extra ? "" : "disabled"}>−</button><button data-more="${p.id}" ${m.extra < EXTRA_MAX && S.people[p.id].score >= cost ? "" : "disabled"}>+١ (${AR(cost)})</button></span>` : ""}</div>`;
+      return `<div style="--c:${color(p.team)}">${hero(p.hero, m.base >= STEPS[0] ? "happy" : "plain")}<b>${esc(p.name)}</b><em>${m.base ? AR(n) : "يريّح"}</em>${m.base ? `<span><button data-less="${p.id}" ${m.extra ? "" : "disabled"}>−</button><button data-more="${p.id}" ${m.extra < EXTRA_MAX && S.people[p.id].score >= cost ? "" : "disabled"}>+١ (${AR(cost)})</button></span>` : ""}</div>`;
     }).join("")}</div></div>`);
     const on = (sel, fn) => document.querySelectorAll(sel).forEach(b => b.onclick = () => { fn(pawnById(+Object.values(b.dataset)[0])); Sound.tone(600, .05, "square", .08); paint(); addGo(); });
     on("[data-more]", p => { const c = stepCost(p); spent[p.id] = (spent[p.id] || []).concat(-boardPoints(p.team, -c, p)); bd.moves[p.id].extra++; save(); });
     on("[data-less]", p => { boardPoints(p.team, spent[p.id]?.pop() || 0, p); bd.moves[p.id].extra--; save(); });
   };
   let done;
-  const finished = new Promise(r => done = r), addGo = () => ask([["تحركوا", 1, "gold wide"]]).then(done);
+  const finished = new Promise(r => done = r), addGo = () => ask([["تحركوا!", 1, "gold wide"]]).then(done);
   paint(); addGo();
   await finished;
 }
 async function boardTurn() {
   const bd = S.board;
-  if (!$("#boardlayer")) { await wipe(`<p>${bd.moves ? "نكمّل اللوحة" : "وقت الحركة"}</p><h1>لوحة ${MAP.name}</h1>`, "#2b3470", null, "gold"); }
+  if (!$("#boardlayer")) { await wipe(`<p>${bd.moves ? "كمّلوا اللوحة" : "وقت الحركة"}</p><h1>لوحة ${MAP.name}</h1>`, "#2b3470", null, "gold"); }
   showBoard(); paintBar(); boardControls(); overview();
   try {
     if (!bd.moves) {
@@ -299,7 +299,7 @@ async function boardTurn() {
 function boardControls() {
   $("#boardctl")?.remove();
   const el = document.createElement("div"); el.id = "boardctl";
-  el.innerHTML = `<button data-fast class="${B.fast ? "on" : ""}">أسرع ×٣</button><button data-skip>تخطّي الحركة</button>`;
+  el.innerHTML = `<button data-fast class="${B.fast ? "on" : ""}">أسرع ×٣</button><button data-skip>تخطّوا الحركة</button>`;
   el.querySelector("[data-fast]").onclick = e => { B.fast = !B.fast; e.target.classList.toggle("on", B.fast); };
   el.querySelector("[data-skip]").onclick = e => { B.skip = true; e.target.classList.add("on"); };
   $("#stage").appendChild(el);
