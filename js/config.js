@@ -1,4 +1,12 @@
 /* The Firebase web config. It is public by design: what protects the rooms is database.rules.json.
    Never put a service account, a password or a secret key in this file. */
-window.FIREBASE_CONFIG = null;
-window.BUILD = "4624d3d749";   // stamped by tools/publish_rooms.py, so the TV and every phone run the same version
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBoyvlEoI0Wa1MscwnVAUDBPMc4Mu8_NS4",
+  authDomain: "ala-meen.firebaseapp.com",
+  databaseURL: "https://ala-meen-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "ala-meen",
+  storageBucket: "ala-meen.firebasestorage.app",
+  messagingSenderId: "479992201557",
+  appId: "1:479992201557:web:29fa5129054e0d34732fdc",
+};
+window.BUILD = "3d0ea6d848";   // stamped by tools/publish_rooms.py, so the TV and every phone run the same version
