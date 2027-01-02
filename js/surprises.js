@@ -35,7 +35,7 @@ async function countIn(p, text) {
   Sound.clap(.6);
 }
 const SELL = ["مكيّف للصحراء ما يبرّد", "جوال بدون شاشة", "نظارة لليل بس", "كنبة تمشي", "ساعة تأخّر خمس دقايق", "مظلة للاستخدام داخل البيت", "شاحن يشتغل بالتصفيق", "عطر ريحته كبسة"];
-const STAGE_ACTS = ["تعليق على واحد ياكل، كأنه نهائي كأس العالم", "نشرة أخبار عن زحمة المجلس", "إعلان فخم لكاسة موية", "اعتذار للجمهور على التأخير عن الحفلة", "سائق فورمولا ١ يشتكي لفريقه", "خطاب الفوز بجائزة عالمية"];
+const STAGE_ACTS = ["تعليق على واحد ياكل، كأنه نهائي كأس العالم", "نشرة أخبار عن زحمة المجلس", "إعلان فخم لكاسة موية", "اعتذار للجمهور على التأخير عن الحفلة", "سائق فورمولا 1 يشتكي لفريقه", "خطاب الفوز بجائزة عالمية"];
 
 const MARKS = {
   stadium: { title: "ركلات الترجيح", run: async p => {
@@ -49,25 +49,25 @@ const MARKS = {
   } },
   kafd: { title: "مزاد كافد", run: async p => {
     const q = await pickRival(p, "تزايد ضد مين؟"), [[, topic]] = draw("kafd", CONTENT.ten.filter(x => x[0] < 3));
-    panel(p, `${versus(p, q)}<h2>${topic}</h2><p>زايدوا بالدور: «نعد ٤»… «نعد ٥». مين أخذ المزاد؟</p>`);
+    panel(p, `${versus(p, q)}<h2>${topic}</h2><p>زايدوا بالدور: «نعد 4»… «نعد 5». مين أخذ المزاد؟</p>`);
     const w = await askWinner(p, q), other = w === p ? q : p;
     panel(p, `<h2>${esc(w.name)}: ${topic}</h2><p>عدّوا اللي قلتوه قبل يخلص الوقت</p>`);
     const r = await timed(20, [["تم ✓", "yes", "yes"], ["ما تم ✗", "no", "no"]]);
     return r === "yes" ? won(w, other, 200) : won(other, w, 200);
   } },
-  maraya: { title: "المرآة", run: contest("المرآة", "واحد يتحرك والثاني مرايته ٢٠ ثانية، وبعدين العكس. المجلس يحكم.", 200) },
+  maraya: { title: "المرآة", run: contest("المرآة", "واحد يتحرك والثاني مرايته 20 ثانية، وبعدين العكس. المجلس يحكم.", 200) },
   mukaab: { title: "صندوق المكعّب", run: async p => {
     const boxes = shuffle([300, -100, "turbo"]);
     panel(p, `<h1>${esc(p.name)}، اختاروا صندوق</h1>`);
     const c = await ask([0, 1, 2].map(i => [`${emblem("box")}<span>${AR(i + 1)}</span>`, i, "boxbtn"]), "boxes");
     await drum(900);
-    if (boxes[c] === "turbo") { p.bonus = true; happy(p); return "توربو! ٣ خطوات زيادة الجولة الجاية"; }
+    if (boxes[c] === "turbo") { p.bonus = true; happy(p); return "توربو! 3 خطوات زيادة الجولة الجاية"; }
     boardPoints(p.team, boxes[c], p); boxes[c] > 0 ? happy(p) : sad(p);
-    return boxes[c] > 0 ? "الكنز! +٣٠٠" : "الفخ! −١٠٠";
+    return boxes[c] > 0 ? "الكنز! +300" : "الفخ! −100";
   } },
   jtower: { title: "اصعد البرج", run: async p => {
     const [[, topic]] = draw("tower", CONTENT.ten.filter(x => x[0] === 1));
-    panel(p, `<h1>${topic}</h1><p>كل جواب يطلّع دور بـ${AR(30)}. معكم ١٥ ثانية. المضيف يضغط لكل جواب صح.</p>`); await go("ابدأوا");
+    panel(p, `<h1>${topic}</h1><p>كل جواب يطلّع دور بـ${AR(30)}. معكم 15 ثانية. المضيف يضغط لكل جواب صح.</p>`); await go("ابدأوا");
     let floors = 0;
     panel(p, `<h2>${topic}</h2><div class="count3">${AR(0)}</div>`);
     // only the number changes from here, so the countdown stays on screen
@@ -83,7 +83,7 @@ const MARKS = {
   qiddiya: { title: "قطار القدية", run: async p => {
     let card = 3 + rnd(8), pot = 0;
     for (let i = 0; i < 4; i++) {
-      panel(p, `<h2>الرقم الجاي أعلى ولا أقل؟</h2><div class="count3">${AR(card)}</div><p>من ١ إلى ١٢ · في القطار ${AR(pot)}${pot ? " · وقّفوا وخذوها، أو كمّلوا. الغلط يطيّرها." : ""}</p>`);
+      panel(p, `<h2>الرقم الجاي أعلى ولا أقل؟</h2><div class="count3">${AR(card)}</div><p>من 1 إلى 12 · في القطار ${AR(pot)}${pot ? " · وقّفوا وخذوها، أو كمّلوا. الغلط يطيّرها." : ""}</p>`);
       const c = await ask([["أعلى ↑", "up", "yes"], ["أقل ↓", "down", "no"], ...(pot ? [["خذوا الجائزة", "stop", "gold"]] : [])]);
       if (c === "stop") break;
       let next; do next = 1 + rnd(12); while (next === card);
@@ -95,9 +95,9 @@ const MARKS = {
   } },
   resort: { title: "إجازة البحر", run: async p => {
     panel(p, `<h1>راحة ولا غوص؟</h1><p>الراحة: ${AR(150)} مضمونة. الغوص: يا ${AR(350)} يا ولا شي</p>`);
-    if (await ask([["نرتاح", true], ["نغوص", false, "gold"]])) { boardPoints(p.team, 150, p); happy(p); return "راحة على البحر: ١٥٠ نقطة"; }
+    if (await ask([["نرتاح", true], ["نغوص", false, "gold"]])) { boardPoints(p.team, 150, p); happy(p); return "راحة على البحر: 150 نقطة"; }
     await drum(1100);
-    if (Math.random() < .5) { boardPoints(p.team, 350, p); happy(p); return "لؤلؤة! ٣٥٠ نقطة"; }
+    if (Math.random() < .5) { boardPoints(p.team, 350, p); happy(p); return "لؤلؤة! 350 نقطة"; }
     sad(p); return "صدفة فاضية!";
   } },
   boulevard: { title: "مسرح البوليفارد", run: p => { const [act] = draw("stage", STAGE_ACTS); return perform(act, 200, 25)(p); } },
@@ -109,11 +109,11 @@ const MARKS = {
     await go("مين سبق؟");
     panel(p, `<h1>مين ضرب أول؟</h1>`); const k = await askTeam(teamIds(), "انطلاقة خاطئة");
     if (k < 0) return "انطلاقة خاطئة، ما فيه فايز";
-    boardPoints(k, 200); return `${T(k).name} +٢٠٠`;
+    boardPoints(k, 200); return `${T(k).name} +200`;
   } },
   line: { title: "خط الكلمات", run: async p => {
     const letter = pickOne([..."مسبنكرفحعق"]);
-    panel(p, `<h1>ابدؤوا بحرف «${letter}»</h1><p>كل كلمة تبدأ بآخر حرف من اللي قبلها، خلال ٣ ثواني. إذا تأخرت أو كررت كلمة، كل فريق ثاني ياخذ ${AR(100)} نقطة.</p>`);
+    panel(p, `<h1>ابدؤوا بحرف «${letter}»</h1><p>كل كلمة تبدأ بآخر حرف من اللي قبلها، خلال 3 ثواني. إذا تأخرت أو كررت كلمة، كل فريق ثاني ياخذ ${AR(100)} نقطة.</p>`);
     Sound.sting("gold"); await go("واحد تأخر");
     panel(p, `<h1>مين تأخر أو كرر؟</h1>`); const out = await askTeam(teamIds(), "ما أحد");
     if (out < 0) return "الخط كمّل بدون ضحايا";
@@ -125,12 +125,12 @@ const MARK_TYPE = Object.fromEntries(Object.values(MAP.nodes).filter(n => n.mark
 
 const SURPRISES = [
   /* ───── personal ───── */
-  { type: "personal", id: "eid", name: "عيدية", icon: "eid", run: p => { boardPoints(p.team, 150, p); happy(p); return "عيدية من الجد: ١٥٠ نقطة"; } },
-  { type: "personal", id: "turbo", name: "توربو", icon: "turbo", run: p => { p.bonus = true; happy(p); return "الدور الجاي: ٣ خطوات زيادة"; } },
-  { type: "personal", id: "saher", name: "ساهر", icon: "saher", bad: true, run: p => { boardPoints(p.team, -100, p); sad(p); return "صادكم ساهر: خصم ١٠٠ نقطة"; } },
-  { type: "personal", id: "scooter", name: "سكوتر", icon: "scooter", run: async p => { await walk(p, 3); return "سكوتر: ٣ خانات قدّام"; } },
-  { type: "personal", id: "lie", name: "كذبة وحقيقتين", icon: "lie", run: perform("٣ أشياء عنك، وحدة منها كذبة. المجلس ما صادها؟ تكسب.", 200, 45) },
-  { type: "personal", id: "memory", name: "عين الصقر", icon: "memory", run: p => { const q = pickOne(S.board.pawns.filter(q => q !== p)); return perform(`غمّضوا! وش لبس ${esc(q.name)}؟ قولوا ٣ تفاصيل صح`, 150, 20)(p); } },
+  { type: "personal", id: "eid", name: "عيدية", icon: "eid", run: p => { boardPoints(p.team, 150, p); happy(p); return "عيدية من الجد: 150 نقطة"; } },
+  { type: "personal", id: "turbo", name: "توربو", icon: "turbo", run: p => { p.bonus = true; happy(p); return "الدور الجاي: 3 خطوات زيادة"; } },
+  { type: "personal", id: "saher", name: "ساهر", icon: "saher", bad: true, run: p => { boardPoints(p.team, -100, p); sad(p); return "صادكم ساهر: خصم 100 نقطة"; } },
+  { type: "personal", id: "scooter", name: "سكوتر", icon: "scooter", run: async p => { await walk(p, 3); return "سكوتر: 3 خانات قدّام"; } },
+  { type: "personal", id: "lie", name: "كذبة وحقيقتين", icon: "lie", run: perform("3 أشياء عنك، وحدة منها كذبة. المجلس ما صادها؟ تكسب.", 200, 45) },
+  { type: "personal", id: "memory", name: "عين الصقر", icon: "memory", run: p => { const q = pickOne(S.board.pawns.filter(q => q !== p)); return perform(`غمّضوا! وش لبس ${esc(q.name)}؟ قولوا 3 تفاصيل صح`, 150, 20)(p); } },
   /* ───── duel ───── */
   { type: "duel", id: "clock", name: "على الثانية", icon: "clock", run: async p => {
       const q = await pickRival(p, "على الثانية: تتحدّون مين؟"), target = 7 + rnd(5), got = [];
@@ -145,7 +145,7 @@ const SURPRISES = [
     } },
   { type: "duel", id: "seller", name: "البائع", icon: "seller", run: async p => {
       const q = await pickRival(p, "مين ينافسكم في البيع؟"), [item] = draw("sell", SELL);
-      for (const x of [p, q]) { panel(p, `${tag(x)}<h1>البضاعة: ${item}</h1><p>٢٠ ثانية لإقناع المجلس</p>`); await go("ابدأوا"); await timed(20, [["خلصت", 1]]); }
+      for (const x of [p, q]) { panel(p, `${tag(x)}<h1>البضاعة: ${item}</h1><p>20 ثانية لإقناع المجلس</p>`); await go("ابدأوا"); await timed(20, [["خلصت", 1]]); }
       panel(p, `<h1>المجلس يصوّت: تشترون من مين؟</h1>`);
       const w = await askWinner(p, q); return won(w, w === p ? q : p, 200);
     } },
@@ -153,22 +153,22 @@ const SURPRISES = [
   { type: "duel", id: "swap", name: "بدّلوا الأماكن", icon: "swap", run: async p => { const q = await pickRival(p, "تبدّلون مكانكم مع مين؟", true); q.lastBad = true; [p.node, q.node] = [q.node, p.node]; paintPawns(); follow(p.node); Sound.whoosh(); return `تبدّلتوا مع ${q.name}`; } },
   /* ───── everyone ───── */
   { type: "everyone", id: "double", name: "اللعبة دبل", icon: "double", run: () => { S.board.double = true; return "نقاط اللعبة الجاية دبل"; } },
-  { type: "everyone", id: "salary", name: "نزل الراتب", icon: "salary", run: () => { for (const k of teamIds()) boardPoints(k, 150); return "نزل الراتب: كل فريق ١٥٠ نقطة"; } },
+  { type: "everyone", id: "salary", name: "نزل الراتب", icon: "salary", run: () => { for (const k of teamIds()) boardPoints(k, 150); return "نزل الراتب: كل فريق 150 نقطة"; } },
   { type: "everyone", id: "move", name: "الدلّة طارت", icon: "fly", run: () => { moveDallah(); return "الدلّة راحت لخانة ثانية!"; } },
   { type: "everyone", id: "hum", name: "دندنها", icon: "hum", run: async p => {
       const won = [];
       for (const k of teamIds()) {
-        panel(p, `<h1>${esc(T(k).name)}</h1><p>واحد يدندن أغنية بدون كلمات. فريقه يعرفها خلال ٢٠ ثانية.</p>`); await go("ابدأوا");
+        panel(p, `<h1>${esc(T(k).name)}</h1><p>واحد يدندن أغنية بدون كلمات. فريقه يعرفها خلال 20 ثانية.</p>`); await go("ابدأوا");
         if (await timed(20, [["عرفوها ✓", "yes", "yes"], ["ما عرفوها ✗", "no", "no"]]) === "yes") { boardPoints(k, 150); won.push(T(k).name); }
       }
-      return won.length ? `١٥٠ نقطة لـ${won.join(" و")}` : "ولا أغنية انعرفت!";
+      return won.length ? `150 نقطة لـ${won.join(" و")}` : "ولا أغنية انعرفت!";
     } },
   { type: "everyone", id: "flash", name: "سؤال خاطف", icon: "flash", run: async p => {
       const c = pickOne(QUIZ.filter(c => c.name !== "أعلام الدول")), [q] = draw("flash." + c.id, c.list.filter(x => x.lv >= 2 && !x.img));
       panel(p, `<p>سؤال للكل · أول جواب</p><h1>${q.q}</h1>`); await timed(25, [["أحد جاوب", 1]]);
       panel(p, `<p>الجواب</p><div class="answer">${q.a[0]}</div><h2>مين جابها؟</h2>`);
       const k = await askTeam(teamIds(), "ما أحد");
-      if (k < 0) return "راحت على الكل"; boardPoints(k, 200); return `${T(k).name} +٢٠٠`;
+      if (k < 0) return "راحت على الكل"; boardPoints(k, 200); return `${T(k).name} +200`;
     } },
 ];
 /** a surprise for a tile of this colour that isn't already showing on the board */

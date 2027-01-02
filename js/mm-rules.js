@@ -5,10 +5,11 @@
   const C = {
     START: 300, PRICE: 300, RAISE: 50, CAP: 600, SAVE: 120, FUEL: 60, POINTS: 100, SALARY: 100, LAND: 40,
     SPONSOR: 200, RENT: 60, MAX_OWN: 2, METRO: 100, TRAP: 180, TOLL: 120, LAST_OFF: 150, LEAD_ADD: 200, LEAD_EXTRA: 1.5, FINALE: 2, LAST_PAY: 200, BEHIND_PAY: 80,
+    SCOOTER: 40, NO_ITEM: 80, MAX_ITEMS: 2, JAM_BOLD: 100, EVENT_SHORT: 2, EVENT_FULL: 3,
   };
   const N = 24, CORNERS = [0, 8, 12, 20];
-  const NAMES = ["البداية", "+١٠٠", "حظك", "ملعب أرامكو", "تحدّي", "للكل", "المكعّب", "+١٠٠", "القدية", "حظك", "البحر الأحمر", "تحدّي",
-    "البوليفارد", "للكل", "كافد", "+١٠٠", "مرايا العلا", "حظك", "برج جدة", "تحدّي", "حلبة جدة", "+١٠٠", "ذا لاين", "للكل"];
+  const NAMES = ["البداية", "+100", "حظك", "ملعب أرامكو", "تحدّي", "للكل", "المكعّب", "+100", "القدية", "حظك", "البحر الأحمر", "تحدّي",
+    "البوليفارد", "للكل", "كافد", "+100", "مرايا العلا", "حظك", "برج جدة", "تحدّي", "حلبة جدة", "+100", "ذا لاين", "للكل"];
   const TYPE = ["start", "points", "luck", "mark", "duel", "all", "mark", "points", "mark", "luck", "mark", "duel",
     "mark", "all", "mark", "points", "mark", "luck", "mark", "duel", "mark", "points", "mark", "all"];
   const MARKS = TYPE.map((t, i) => t === "mark" ? i : -1).filter(i => i >= 0);
@@ -49,7 +50,7 @@
     const price = (p, wasta) => { let v = S.price - (isLast(key(p)) ? C.LAST_OFF : 0) + (isLead(key(p)) && W(p).dallah ? C.LEAD_ADD : 0); return wasta ? Math.round(v / 2) : v; };
     const pay = (w, v) => { const x = S.wallets[w]; v = Math.max(v, -x.money); x.money += v; return v; };
     const owned = w => Object.values(S.owners).filter(o => o === w).length;
-    const give = (w, item) => { const x = S.wallets[w]; if (extras() && x.items.length < 2) { x.items.push(item); return ITEMS[item]; } x.money += 80; return null; };
+    const give = (w, item) => { const x = S.wallets[w]; if (extras() && x.items.length < C.MAX_ITEMS) { x.items.push(item); return ITEMS[item]; } x.money += C.NO_ITEM; return null; };
     const use = (w, item) => { const x = S.wallets[w].items, i = x.indexOf(item); if (i < 0) return false; x.splice(i, 1); return true; };
 
     /* steps come from the order in the quick game: 6, 4, 3, then 2 */
@@ -75,7 +76,7 @@
         { id: "minus", name: "خطوة أقل", note: "بدون مقابل", steps: Math.max(1, p.base - 1) },
       ];
       const order = rank(), rivals = S.players.filter(x => key(x) !== w).sort((a, b) => order.indexOf(key(a)) - order.indexOf(key(b)) || dist(a.node, S.dallah) - dist(b.node, S.dallah));
-      for (const r of rivals.slice(0, 2)) o.push({ id: "trap:" + r.id, name: "ساهر قدّام " + r.name, note: "لو وقف عنده، يدفع لك", steps: p.base });
+      for (const r of rivals.slice(0, 2)) o.push({ id: "trap:" + r.id, name: "كمين قدّام " + r.name, note: "لو وقف عنده، يدفع لك", steps: p.base });
       if (extras()) for (const it of new Set(S.wallets[w].items)) if (it !== "shield")
         o.push({ id: "item:" + it, name: "غرضك: " + ITEMS[it], note: { coffee: "خطوتين زيادة ببلاش", magnet: "الدلّة تقرب خانتين", wasta: "وصلت الدلّة؟ تاخذها بنص السعر" }[it], steps: it === "coffee" ? p.base + 2 : p.base });
       return o.map(x => ({ ...x, to: to(x.steps), tile: NAMES[to(x.steps)], dallah: reach(x.steps) }));
@@ -135,19 +136,19 @@
       const out = [];
       for (const p of S.players) {
         const w = key(p), n = p.node, t = TYPE[n], x = p.choice === "bold" ? 2 : 1, r = { id: p.id, node: n, lines: [] };
-        const add = (text, v = 0) => r.lines.push([text, v ? pay(w, v) : 0]);
+        const add = (text, v = 0, card) => r.lines.push([text, v ? pay(w, v) : 0, card]);     // card: which picture goes with it
         const owner = S.traps[n];
         if (owner && owner !== w) {
-          if (use(w, "shield")) add("الدرع صدّ الساهر");
-          else { const v = -pay(w, -C.TRAP * x); S.wallets[owner].money += v; r.lines.push(["ساهر منصوب لك", -v]); r.trapped = owner; }
+          if (use(w, "shield")) add("الدرع صدّ الكمين", 0, "shield");
+          else { const v = -pay(w, -C.TRAP * x); S.wallets[owner].money += v; r.lines.push(["وقعت في كمين", -v, "trap"]); r.trapped = owner; }
         }
         if (t === "points") add("نقاط", C.POINTS * x);
         else if (t === "luck") {
           const [text, v, extra] = pick(LUCK[side(n)]);
-          if (extra === "item") { const got = give(w, pick(Object.keys(ITEMS))); add(got ? "لك " + got : "لك ٨٠ نقطة"); }
-          else if (extra === "jam") { if (x === 2) add("زحمة", -100); p.jam = true; add(text); }
-          else if (extra === "scooter") { p.node = (p.node + 2) % N; add(text, 40 * x); }
-          else add(text, v * x);
+          if (extra === "item") { const item = pick(Object.keys(ITEMS)), got = give(w, item); add(got ? "لك " + got : `لك ${C.NO_ITEM} نقطة`, 0, got ? item : "box"); }
+          else if (extra === "jam") { if (x === 2) add("زحمة", -C.JAM_BOLD); p.jam = true; add(text, 0, "jam"); }
+          else if (extra === "scooter") { p.node = (p.node + 2) % N; add(text, C.SCOOTER * x, "scooter"); }
+          else add(text, v * x, typeof Cards === "undefined" ? undefined : Cards.ofLuck(text));
         } else if (t !== "start") add(NAMES[n], C.LAND * x);
         if (t === "mark") {
           if (S.rival[n]) add("رسوم برهوم", -C.TOLL * x);
@@ -224,6 +225,6 @@
     const steps = n => S.players.map(p => ({ id: p.id, away: dist(p.node, S.dallah) }));
     return { S, C, key, W, byId, rank, isLast, isLead, dist, price, cost, setSteps, setRanks, options, move, buyers, auction, sold, tiles, offer, accept, nextEvent, rivalOf, settle, doTwist, rivalBid, finale, steps, owned, extras, sponsoring };
   }
-  const api = { Game, C, NAMES, TYPE, MARKS, CORNERS, ITEMS, N };
+  const api = { Game, C, NAMES, TYPE, MARKS, CORNERS, ITEMS, LUCK, N };
   if (typeof module !== "undefined") module.exports = api; else root.MM = api;
 })(typeof window !== "undefined" ? window : globalThis);

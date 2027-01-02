@@ -43,7 +43,7 @@ async function previewGrand() {
     const plan = grandPlan();
     view(`<h1>الليلة الكبيرة</h1><h2>${qty(plan.length, ["جولة وحدة", "جولتين", "جولات", "جولة"])} · حوالي ${hoursText(grandMinutes(plan))}</h2>
       <ol class="rounds">${plan.map((id, i) => `<li class="${EVENT_ROUNDS.includes(i) ? "special" : i >= plan.length - 3 ? "hot" : ""}"><em>${AR(i + 1)}</em>${GAMES[id].name}</li>`).join("")}</ol>
-      <p>الجولة ٥ و١٠ فيها فرصة دلّة · آخر ٣ جولات دبل · تقدرون تنهونها من القائمة</p>`, "grandscreen");
+      <p>الجولة 5 و10 فيها فرصة دلّة · آخر 3 جولات دبل · تقدرون تنهونها من القائمة</p>`, "grandscreen");
     const c = await ask([["ابدأوا السهرة", "go"], ["غيّروا الترتيب", "again", "ghost"], ["رجوع", "back", "ghost"]]);
     if (c === "go") return plan;
     if (c === "back") return null;
@@ -95,7 +95,7 @@ async function grandRound() {
   }
   if (hot) {
     await wipe(`${emblem("flame", "huge")}<h1>وقت الحسم</h1>`, "#ff5d73", "gold");
-    view(`<h1>آخر ٣ جولات</h1><h2>كل نقاط الألعاب دبل</h2><p>الأخير يقدر يلحق!</p>`); Sound.ooh(); await go("يا ساتر!");
+    view(`<h1>آخر 3 جولات</h1><h2>كل نقاط الألعاب دبل</h2><p>الأخير يقدر يلحق!</p>`); Sound.ooh(); await go("يا ساتر!");
   }
   S.events.push(S.at); save();
 }

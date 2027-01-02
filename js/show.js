@@ -3,10 +3,10 @@
 const NAMES = ["تركي", "نوف", "منصور", "دانة", "ريان", "سارة", "فهد", "لمى", "سعود", "هيا", "بندر", "شهد", "ماجد", "غادة", "فيصل", "ريم"];
 const NIGHTS = {
   mm: { name: "لوحة المملكة", sub: "ألعاب كاملة، وبينها اللوحة والدلّة", em: "dallah" },
-  board: { name: "لوحة المملكة (القديمة)", sub: "٣ ألعاب، وكل لعبة تمشّيكم على اللوحة", em: "dallah" },
-  grand: { name: "الليلة الكبيرة", sub: "١٥ جولة على اللوحة، ومفاجآت", em: "crown" },
-  quick: { name: "سهرة سريعة", sub: "٣ ألعاب ونهائي · نص ساعة تقريبًا", games: 3, em: "bolt" },
-  full: { name: "سهرة كاملة", sub: "٥ ألعاب ونهائي · ساعة تقريبًا", games: 5, em: "star" },
+  board: { name: "لوحة المملكة (القديمة)", sub: "3 ألعاب، وكل لعبة تمشّيكم على اللوحة", em: "dallah" },
+  grand: { name: "الليلة الكبيرة", sub: "15 جولة على اللوحة، ومفاجآت", em: "crown" },
+  quick: { name: "سهرة سريعة", sub: "3 ألعاب ونهائي · نص ساعة تقريبًا", games: 3, em: "bolt" },
+  full: { name: "سهرة كاملة", sub: "5 ألعاب ونهائي · ساعة تقريبًا", games: 5, em: "star" },
   quiz: { name: "مسابقة أصابع فوق", sub: "لعبة أصابع فوق لحالها", games: 1, em: "quiz" },
   custom: { name: "على كيفكم", sub: "اختاروا الألعاب وترتيبها", em: "card" },
 };
@@ -15,7 +15,7 @@ const usable = g => headcount() >= (g.minPlayers || 2) && (!g.ready || g.ready()
 
 /* ---------- home ---------- */
 function home() {
-  token++; S = null; $("#menuBtn").hidden = true; $("#host")?.remove(); $("#power")?.remove(); setStage("home"); paintBar();
+  token++; S = null; Secret.local(false); $("#guide")?.remove(); $("#menuBtn").hidden = true; $("#host")?.remove(); $("#power")?.remove(); setStage("home"); paintBar();
   const saved = store.get("night", null), hall = store.get("hall", []);
   const resume = saved && saved.v === 4 && saved.live && saved.plan.every(id => GAMES[id]) && saved.at <= saved.plan.length;
   view(`<div class="logo"><b data-t="على مين؟!">على مين؟!</b><small>لعب وضحك لكل المجلس</small></div>
@@ -71,11 +71,11 @@ async function night() {
   const mode = await ask([...Object.entries(NIGHTS).map(([id, n]) => [`${emblem(n.em)}<b>${n.name}</b><small>${n.sub}</small>`, id, "tile"]), ["رجوع", "back", "ghost wide"]], "cards grid");
   if (mode === "back") return home();
   let short = false;
-  if (mode === "mm") { view(`<h1>كم تطوّل السهرة؟</h1>`); short = await ask([["قصيرة: ٦ ألعاب", true, "gold"], ["كاملة: ١٥ لعبة", false]]); }
+  if (mode === "mm") { view(`<h1>كم تطوّل السهرة؟</h1>`); short = await ask([["قصيرة: 6 ألعاب", true, "gold"], ["كاملة: 15 لعبة", false]]); }
   S = newNight(); Object.assign(S, { secrets, format });
   view(`<h1>كيف توصل الأسرار؟</h1><p>بالجوالات: كل سر يوصل لجوال صاحبه.<br>على الشاشة: الكل يغمّض إلا صاحب السر.</p>`, "slide");
   S.secrets = await ask([["بالجوالات", "phones", Net.ready() ? "gold" : ""], ["على الشاشة", "screen", ""]]);
-  if (S.secrets === "phones") await tryPhones();
+  if (S.secrets === "phones") { await tryPhones(); if (S.secrets === "phones") await tvDevice(); }
   view("");
   if (!await rosterPanel()) return night();
   if (mode === "quiz") S.format = "team";
@@ -98,6 +98,35 @@ async function night() {
     const plan = nightPlan(mode);
     start(mode, plan, mixedSides(plan));
   }
+}
+/** which device is on the TV decides who holds the host buttons. A mirrored phone can hide nothing */
+async function tvDevice() {
+  view(`<h1>وش الجهاز اللي يعرض على التلفزيون؟</h1>`, "slide");
+  const other = await ask([[`<b>لابتوب، آيباد أو جوال ثاني</b><small>الأفضل: هالجهاز للعرض بس</small>`, true, "tile gold"], [`<b>جوال المضيف نفسه</b><small>جوالك منعكس على التلفزيون</small>`, false, "tile"]], "cards");
+  let device = "other";
+  if (!other) {
+    view(`<h1>جوالك ظاهر للكل، فأسرارك تحتاج جوال ثاني.</h1><p>وش تبون؟</p>`, "slide");
+    device = await ask([[`<b>أعطي الأزرار لجوال لاعب ثاني</b><small>أول جوال يدخل ينسأل: أنت المضيف؟</small>`, "give", "tile"],
+      [`<b>أشارك جوال لاعب ثاني لأسراري</b><small>أزرار المضيف تبقى هنا</small>`, "share", "tile"],
+      [`<b>أمشّي السهرة بس، ما ألعب</b><small>ما لك أسرار</small>`, "run", "tile"]], "cards");
+    if (device === "share") view(`<h1>على جوال صاحبك</h1><p>يمسح المربع، ويختار «لاعبين على جوال واحد»، ويكتب اسمه واسمك.<br>ما أحد يقدر؟ اكتب اسمك في قائمة اللاعبين بدون جوال: أسرارك إنت بس تطلع على الشاشة والكل مغمّض، والباقين على جوالاتهم.</p>`, "slide");
+    else if (device === "give") view(`<h1>اللي ياخذ الأزرار يدخل أول</h1><p>يمسح المربع، ويضغط «إيه، أنا المضيف».<br>وإنت تلعب؟ أسرارك تحتاج جوال ثاني: شاركوا جوال لاعب. ما أحد يقدر؟ أسرارك بس تطلع على الشاشة والكل مغمّض.</p>`, "slide");
+    if (device !== "run") await go("فهمنا");
+  }
+  Room.data.device = device; Room.keep(); hostCheck();
+}
+/** «دليل البطاقات» from the host menu, over whatever is on the screen */
+function cardGuide() {
+  const short = !!(S?.mode === "mm" && MMG?.S.short), list = Cards.screens(short);
+  let i = 0;
+  const box = document.createElement("div"); box.id = "guide";
+  const paint = () => {
+    box.innerHTML = `${Cards.screen(list[i])}<div class="guidebar">${i < list.length - 1 ? `<button class="gold" data-n>التالي</button>` : ""}${i ? `<button data-p>السابق</button>` : ""}<button data-x>رجوع للعبة</button><span>${i + 1} من ${list.length}</span></div>`;
+    box.querySelector("[data-n]")?.addEventListener("click", () => { i++; paint(); });
+    box.querySelector("[data-p]")?.addEventListener("click", () => { i--; paint(); });
+    box.querySelector("[data-x]").onclick = () => box.remove();
+  };
+  $("#guide")?.remove(); $("#stage").appendChild(box); paint();
 }
 /** the games for a preset night, in the chosen format */
 function nightPlan(mode) {
@@ -189,7 +218,7 @@ async function payBets() {
   S.bets = null; setStage("gold");
   view(`${emblem("eye", "huge")}<h1>نكشف الرهان!</h1><div class="recaprows">${Object.entries(bets).map(([k, t]) => `<p>${esc(T(+k).name)} ← ${t < 0 ? "ما راهنوا" : esc(T(t).name)}</p>`).join("")}</div>`); Sound.drumroll(1); await go("مين كسب؟");
   if (won.length) { award(Object.fromEntries(won.map(k => [k, 200])), "رهان سري"); confetti(60); }
-  view(`<h1>${won.length ? `${won.map(k => esc(T(k).name)).join(" و")} +٢٠٠` : "ما أحد كسب الرهان"}</h1>`); await go();
+  view(`<h1>${won.length ? `${won.map(k => esc(T(k).name)).join(" و")} +200` : "ما أحد كسب الرهان"}</h1>`); await go();
 }
 /** the individual table: everyone, ranked */
 async function playerStandings(label = "كمّلوا") {
@@ -286,7 +315,7 @@ async function soloFinale() {
   S.mult = 1; gameType = "solo";
   await wipe(`<p>الجولة الأخيرة</p>${titleArt("آخر الدلّة", "crown", "#ffc933")}${badge("solo", true)}`, "#ffc933", "gold");
   const C = pickOne(QUIZ.filter(c => c.name !== "أعلام الدول")), [q] = draw("final." + C.id, C.list.filter(x => x.lv >= 2)), opts = shuffle(q.a);
-  view(`<h1>سؤال واحد للكل</h1><h2>المجال: <em>${C.name}</em></h2><p>الجواب الصح له ٥٠٠ نقطة.</p>`); say("twist"); await go("اعرضوا السؤال");
+  view(`<h1>سؤال واحد للكل</h1><h2>المجال: <em>${C.name}</em></h2><p>الجواب الصح له 500 نقطة.</p>`); say("twist"); await go("اعرضوا السؤال");
   const board = reveal => `<p class="kicker">${C.name}</p><div class="panel question"><h2 class="q">${q.q}</h2></div><div class="opts">${opts.map((o, i) => `<div class="o${i} ${reveal ? o === q.a[0] ? "win" : "lose" : ""}"><b>${AR(i + 1)}</b>${o}</div>`).join("")}</div>`;
   view(board(), "quizq"); Sound.sting("quiz"); await timed(45, [["اتفقنا", 1]]);
   for (const n of [3, 2, 1]) { view(`<div class="count3">${AR(n)}</div><h2>كل لاعب يرفع أصابعه برقم الجواب</h2>`); Sound.thud(); await sleep(750); }
@@ -295,7 +324,7 @@ async function soloFinale() {
   view(`<h2>اختاروا اللي جاوبوا صح</h2>`);
   const right = await pickPlayers(live(), "مين جاوب صح؟");
   if (right.length) soloAward(Object.fromEntries(right.map(p => [p.id, 500])), "النهائي");
-  view(`${stamp(right.length ? "+٥٠٠" : "ما أحد جابها", right.length ? "yes" : "no")}<div class="results people">${right.map(p => who(p)).join("")}</div>`); await go();
+  view(`${stamp(right.length ? "+500" : "ما أحد جابها", right.length ? "yes" : "no")}<div class="results people">${right.map(p => who(p)).join("")}</div>`); await go();
 }
 async function chant2() {
   for (const n of [3, 2, 1]) { view(`<div class="count3">${AR(n)}</div><h2>كل فريق يرفع أصابعه برقم الجواب</h2>`); Sound.thud(); await sleep(750); }
@@ -394,7 +423,7 @@ function hostMenu() {
   m.id = "menu";
   const rows = mm ? Object.keys(MMG.S.wallets).map(w => ({ key: w, name: mmTeamName(w), c: "#ffc933" }))
     : (soloNight() ? live() : S.teams).map((x, k) => ({ key: soloNight() ? x.id : k, name: x.name, c: color(soloNight() ? x.team : k) }));
-  m.innerHTML = `<div><h2>قائمة المضيف</h2><div class="adjust">${rows.map(r => `<p style="--c:${r.c}"><b>${esc(r.name)}</b><button data-adj="${r.key}:-100">−١٠٠</button><button data-adj="${r.key}:100">+١٠٠</button></p>`).join("")}</div><div class="items"></div></div>`;
+  m.innerHTML = `<div><h2>قائمة المضيف</h2><div class="adjust">${rows.map(r => `<p style="--c:${r.c}"><b>${esc(r.name)}</b><button data-adj="${r.key}:-100">−100</button><button data-adj="${r.key}:100">+100</button></p>`).join("")}</div><div class="items"></div></div>`;
   m.querySelectorAll("[data-adj]").forEach(b => b.onclick = () => {
     const [key, n] = b.dataset.adj.split(":"), v = +n;
     if (mm) { const x = MMG.S.wallets[key]; x.money = Math.max(0, x.money + v); save(); return toast(`${mmTeamName(key)}: ${AR(x.money)}`); }
@@ -405,8 +434,9 @@ function hostMenu() {
     paintBar(); save(); toast(`${T(k).name}: ${AR(T(k).score)}`);
   });
   const item = (label, fn) => { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { m.remove(); fn(); }; m.querySelector(".items").appendChild(b); };
-  const stop = () => { token++; $("#host")?.remove(); S.mult = 1; S.ally = null; S.bets = null; delete S.quiz; Room.changed = null; Secret.clear(); };
+  const stop = () => { token++; Secret.local(false); $("#host")?.remove(); S.mult = 1; S.ally = null; S.bets = null; delete S.quiz; Room.changed = null; Secret.clear(); };
   item("كمّلوا اللعب", () => {});
+  item("دليل البطاقات", cardGuide);
   item("اللاعبين والفرق", () => rosterPanel(true));
   item(S.secrets === "phones" ? "الأسرار بالجوالات: حوّلوها للشاشة" : "الأسرار على الشاشة: حوّلوها للجوالات", async () => {
     if (S.secrets === "phones") { S.secrets = "screen"; save(); return toast("من الحين: الأسرار على الشاشة"); }

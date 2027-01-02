@@ -66,7 +66,8 @@ function rosterPanel(mid = false) {
             <button data-move="${p.id}" title="فريق ثاني">⇄</button>${phones ? `<button data-link="${p.id}" class="${Secret.seat(p) ? "on" : ""}" title="الجوال">📱</button>` : ""}<button data-del="${p.id}" title="شيلوه">✕</button></div>`).join("")}</div>
           <button class="add" data-add="${k}" ${live().length >= MAX_PLAYERS ? "disabled" : ""}>+ لاعب</button></section>`).join("")}
         ${phones ? `<aside><div class="qr">${qr(PLAY_URL())}</div><div class="code" dir="ltr">${Room.code}</div><p>امسحوا المربع، واكتبوا نفس اسمكم.</p>
-          <button data-hostphone>جوال المضيف: ${Room.host && Room.players[Room.host] ? esc(Object.values(Room.players[Room.host].seats)[0].name) : "ما اخترتوا"}</button></aside>` : ""}</div>
+          <button data-hostphone>جوال المضيف: ${Room.host && Room.players[Room.host] ? esc(Object.values(Room.players[Room.host].seats)[0].name) : askForHost() ? "أول جوال يدخل ينسأل" : "ما اخترتوا"}</button></aside>` : ""}</div>
+        ${mid ? "" : `<p class="dnd">🔕 شغّلوا «عدم الإزعاج» على الجهاز المربوط بالتلفزيون، عشان ما تطلع رسائلكم الخاصة.</p>`}
         <footer><button class="gold" data-ok>${mid ? "رجوع للعبة" : "جاهزين"}</button>${mid ? "" : `${S.teams.length < 4 ? "<button data-team-add>+ فريق</button>" : ""}${S.teams.length > 2 ? "<button data-team-del>− فريق</button>" : ""}<button data-back>رجوع</button>`}</footer>`;
       const person = b => S.people[+b];
       box.querySelectorAll("[data-t]").forEach(e => e.oninput = () => { S.teams[+e.dataset.t].name = e.value || MASCOTS[+e.dataset.t].team; syncTeams(); });

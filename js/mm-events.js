@@ -18,8 +18,8 @@ const EVENT_INFO = {
   stage: ["مسرح البوليفارد", "map/boulevard", "كلمة سر لك. مثّلها بدون كلام."],
   race: ["الانطلاقة", "map/f1", "جوالك أحمر. صار أخضر؟ اضغط. ضغطت بدري؟ خصم."],
   hum: ["دندنها", "icons/points", "أغنية سر لك. دندنها بدون كلمات."],
-  lie: ["كذبة وحقيقتين", "map/maraya", "٣ أشياء عنك: ثنتين صدق، ووحدة كذبة. والباقين يصيدونها."],
-  seller: ["البائع", "icons/points", "٢٠ ثانية تبيع لنا شي ما له فايدة. والمجلس يقرر."],
+  lie: ["كذبة وحقيقتين", "map/maraya", "3 أشياء عنك: ثنتين صدق، ووحدة كذبة. والباقين يصيدونها."],
+  seller: ["البائع", "icons/points", "20 ثانية تبيع لنا شي ما له فايدة. والمجلس يقرر."],
   snap: ["سؤال خاطف", "map/mukaab", "أسرع واحد يضغط، ويجاوب بصوته."],
   who: ["مين فينا؟", "map/line", "صوّتوا بالسر. صاحب أكثر أصوات يدافع عن نفسه!"],
 };
@@ -76,7 +76,7 @@ const MMEVENTS = {
     const { a } = H;
     let card = 2 + rnd(9), pot = 0, left = 5, fell = false;
     while (left--) {
-      H.show(`<h2>${esc(a.name)} في القطار · الجائزة ${AR(pot)}</h2><div class="mm-card">${AR(card)}</div><p>الأرقام من ١ إلى ١٢. الرقم الجاي أعلى ولا أقل؟ المجلس ينصح!</p>`);
+      H.show(`<h2>${esc(a.name)} في القطار · الجائزة ${AR(pot)}</h2><div class="mm-card">${AR(card)}</div><p>الأرقام من 1 إلى 12. الرقم الجاي أعلى ولا أقل؟ المجلس ينصح!</p>`);
       const c = await H.ask([["أعلى ⬆", "up", "gold"], ["أقل ⬇", "down"], ...(pot ? [["أنزل، وآخذ الجائزة", "stop", "ghost"]] : [])]);
       if (c === "stop") break;
       let next = 1 + rnd(12); while (next === card) next = 1 + rnd(12);
@@ -135,7 +135,7 @@ const MMEVENTS = {
   },
   async lie(H) {
     const { a } = H, three = [{ id: "1", name: "الأولى" }, { id: "2", name: "الثانية" }, { id: "3", name: "الثالثة" }];
-    const mine = await H.collect([a], () => ({ type: "pick", q: "٣ أشياء عنك. أي وحدة الكذبة؟", options: three }), `<h2>${esc(a.name)}: حقيقتين وكذبة</h2>`, 20);
+    const mine = await H.collect([a], () => ({ type: "pick", q: "3 أشياء عنك. أي وحدة الكذبة؟", options: three }), `<h2>${esc(a.name)}: حقيقتين وكذبة</h2>`, 20);
     const lie = mine[a.id] || "3";
     H.show(`<h1>${esc(a.name)}، الحين بصوتك!</h1><p>الأولى… الثانية… الثالثة</p>`);
     await H.ask([["خلص الكلام، صوّتوا", 1, "gold"]]);
@@ -186,11 +186,11 @@ const MMEVENTS = {
       accused = shuffle(H.players).sort((x, y) => count(y.id) - count(x.id))[0];
     } else { H.show(`<h1>${q}</h1><p>على ثلاثة: كل واحد يأشر!</p>`); accused = await H.askName(H.players, "ما أحد"); }
     if (!accused) return { money: {} };
-    H.show(`<h1>${esc(accused.name)}!</h1><p>${q}</p><h2>١٠ ثواني للدفاع عن نفسك</h2>`);
+    H.show(`<h1>${esc(accused.name)}!</h1><p>${q}</p><h2>10 ثواني للدفاع عن نفسك</h2>`);
     Sound.sting("gold"); await H.clock(10, [["خلص الدفاع", 1]]);
     const money = { [accused.id]: 80 };
     for (const [id, v] of Object.entries(votes)) if (v === accused.id) money[id] = (money[id] || 0) + 60;
-    await H.result(`<h1>${esc(accused.name)}: لك ${AR(80)} نقطة على الدفاع</h1><p>${H.phones ? "ومن صوّت مع الأغلبية، له ٦٠ نقطة" : ""}</p>`);
+    await H.result(`<h1>${esc(accused.name)}: لك ${AR(80)} نقطة على الدفاع</h1><p>${H.phones ? "ومن صوّت مع الأغلبية، له 60 نقطة" : ""}</p>`);
     return { money, winner: null };
   },
 };

@@ -254,7 +254,7 @@ async function planMoves() {
   const paint = () => {
     hud("", `<div class="moves n${Math.min(16, bd.pawns.length)}"><h1>كم خطوة؟</h1><div class="movegrid">${bd.pawns.map(p => {
       const m = bd.moves[p.id], n = m.base + m.extra, cost = stepCost(p);
-      return `<div style="--c:${color(p.team)}">${hero(p.hero, m.base >= STEPS[0] ? "happy" : "plain")}<b>${esc(p.name)}</b><em>${m.base ? AR(n) : "يريّح"}</em>${m.base ? `<span><button data-less="${p.id}" ${m.extra ? "" : "disabled"}>−</button><button data-more="${p.id}" ${m.extra < EXTRA_MAX && S.people[p.id].score >= cost ? "" : "disabled"}>+١ (${AR(cost)})</button></span>` : ""}</div>`;
+      return `<div style="--c:${color(p.team)}">${hero(p.hero, m.base >= STEPS[0] ? "happy" : "plain")}<b>${esc(p.name)}</b><em>${m.base ? AR(n) : "يريّح"}</em>${m.base ? `<span><button data-less="${p.id}" ${m.extra ? "" : "disabled"}>−</button><button data-more="${p.id}" ${m.extra < EXTRA_MAX && S.people[p.id].score >= cost ? "" : "disabled"}>+1 (${AR(cost)})</button></span>` : ""}</div>`;
     }).join("")}</div></div>`);
     const on = (sel, fn) => document.querySelectorAll(sel).forEach(b => b.onclick = () => { fn(pawnById(+Object.values(b.dataset)[0])); Sound.tone(600, .05, "square", .08); paint(); addGo(); });
     on("[data-more]", p => { const c = stepCost(p); spent[p.id] = (spent[p.id] || []).concat(-boardPoints(p.team, -c, p)); bd.moves[p.id].extra++; save(); });
@@ -299,7 +299,7 @@ async function boardTurn() {
 function boardControls() {
   $("#boardctl")?.remove();
   const el = document.createElement("div"); el.id = "boardctl";
-  el.innerHTML = `<button data-fast class="${B.fast ? "on" : ""}">أسرع ×٣</button><button data-skip>تخطّوا الحركة</button>`;
+  el.innerHTML = `<button data-fast class="${B.fast ? "on" : ""}">أسرع ×3</button><button data-skip>تخطّوا الحركة</button>`;
   el.querySelector("[data-fast]").onclick = e => { B.fast = !B.fast; e.target.classList.toggle("on", B.fast); };
   el.querySelector("[data-skip]").onclick = e => { B.skip = true; e.target.classList.add("on"); };
   $("#stage").appendChild(el);

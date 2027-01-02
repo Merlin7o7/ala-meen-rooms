@@ -32,13 +32,15 @@ async function openRoom() {
     Room.data = { code: Room.code, round: 0, scores: {} }; Room.keep();
   }
   Room.offs.forEach(f => f()); Room.players = {}; Room.outbox = {};
+  Room.offer = ""; Room.declined = new Set(); Room.lost = 0;
+  await Net.set(Room.path("meta/offer"), "");
   await Net.remove(Room.path("inbox"));                          // a refreshed TV starts the round again
   await Net.set(Room.path("meta/v"), window.BUILD);
   const old_press = await Net.get(Room.path("press")); Room.lastPress = old_press?.id || "";
   Room.offs = [
-    Net.on(Room.path("players"), v => { Room.players = v || {}; linkPhones(); paintPeople(); Room.changed?.(); }),
-    Net.on(Room.path("outbox"), v => { Room.outbox = v || {}; Room.changed?.(); }),
-    Net.on(Room.path("meta/host"), v => { Room.host = v || ""; paintPeople(); }),
+    Net.on(Room.path("players"), v => { Room.players = v || {}; linkPhones(); paintPeople(); hostCheck(); Room.changed?.(); }),
+    Net.on(Room.path("outbox"), v => { Room.outbox = v || {}; hostClaims(); Room.changed?.(); }),
+    Net.on(Room.path("meta/host"), v => { Room.host = v || ""; paintPeople(); hostCheck(); }),
     Net.on(Room.path("press"), pressed),
   ];
   Net.onLine(on => { if (!on) return toast("انقطع النت… نرجّعه"); Net.set(Room.path("meta/tvOn"), true); Net.onDrop(Room.path("meta/tvOn"), false); });
@@ -49,11 +51,61 @@ async function removePhone(uid) {
   if (Room.host === uid) await Net.set(Room.path("meta/host"), "");
 }
 
-/* ---------- the host's phone is a remote for whatever buttons the TV is showing ---------- */
+/* ---------- who holds the host buttons ---------- */
+const HOST_GRACE = () => new URLSearchParams(location.search).has("fast") ? 2000 : 15000;   // before offering the role to someone else
+const askForHost = () => Room.data?.device === "other" || Room.data?.device === "give";
+/** offer the role to one phone at a time: the first to join, or the next one if the host's phone is gone.
+    While a host phone is connected the TV shows no host buttons, only ☰ */
+function hostCheck() {
+  if (!Room.code) return;
+  const ph = Room.host && Room.players[Room.host], there = !!ph && ph.on !== false;
+  if (there || !Room.host) Room.lost = 0; else Room.lost ||= Date.now();
+  const grace = !!ph && !there && Date.now() - Room.lost < HOST_GRACE();
+  document.body.classList.toggle("remote", there || grace);
+  const need = Room.host ? !there && !grace : askForHost();
+  const next = need ? seats().find(s => s.on && s.uid !== Room.host && !Room.declined.has(s.uid)) : null;
+  const uid = next?.uid || "";
+  if (uid === (Room.offer.split("|")[0] || "")) return;
+  Room.offer = uid ? `${uid}|${Math.random().toString(36).slice(2, 8)}` : "";
+  Net.set(Room.path("meta/offer"), Room.offer).catch(() => {});
+}
+setInterval(hostCheck, 500);
+/** the phone that was asked answers «إيه» or «لا» through its own answer box, which only it can write */
+function hostClaims() {
+  const [uid, nonce] = (Room.offer || "").split("|");
+  if (!uid) return;
+  const v = Object.values(Room.outbox[uid] || {}).find(x => x?.step === "host:" + nonce)?.v;
+  if (v === "yes") { Room.offer = ""; Room.host = uid; Net.set(Room.path("meta/offer"), ""); Net.set(Room.path("meta/host"), uid); toast(`📱 ${Object.values(Room.players[uid]?.seats || {})[0]?.name || ""} صار المضيف`); }
+  else if (v === "no") { Room.declined.add(uid); hostCheck(); }
+}
+
+/* ---------- the host's phone is a remote for whatever the TV is showing ---------- */
+const words = el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentNode.closest("svg") ? 2 : 1 }), out = []; for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue.trim()) out.push(n.nodeValue.trim()); return out.join(" · "); };
+function label(el) {
+  if (el.id === "menuBtn") return "☰ قائمة المضيف";
+  if (el.classList.contains("ring")) return el.classList.contains("paused") ? "▶ كمّلوا الوقت" : "⏸ وقّفوا الوقت";
+  if (el.dataset.cell) { const [x, y] = el.dataset.cell.split(".").map(Number); return `${el.parentNode.querySelector("h3")?.textContent || ""} · بطاقة ${y + 1}`; }
+  if (el.dataset.a !== undefined) return `افتحوا الجواب ${+el.dataset.a + 1}`;
+  if (el.dataset.adj) return `${el.parentNode.querySelector("b")?.textContent || ""} ${el.textContent}`;
+  if (el.dataset.add !== undefined) return `+ لاعب · ${el.closest("section")?.querySelector("input")?.value || ""}`;
+  if (el.dataset.kick) return `إخراج ${el.parentNode.querySelector("b")?.textContent || ""}`;
+  if (el.dataset.host) return `${el.textContent} ${el.parentNode.querySelector("b")?.textContent || ""}`;
+  return words(el) || el.title || el.getAttribute("aria-label") || "زر";
+}
+/** the buttons the host can press right now: an open panel covers the screen behind it */
+function controls() {
+  for (const sel of ["#power button", "#guide button", "#people button", "#menu button", "#roster [data-ok], #roster footer button:not([data-ok]), #roster .fmt button, #roster [data-add]"]) {
+    const list = [...document.querySelectorAll(sel)].filter(b => !b.disabled);
+    if (list.length) return list.sort((a, b) => b.hasAttribute("data-ok") - a.hasAttribute("data-ok"));
+  }
+  return [...document.querySelectorAll("#screen .act button, #screen [data-cell], #screen [data-a], #boardctl button, #screen .ring, #bar [data-power], #menuBtn:not([hidden])")].filter(b => !b.disabled);
+}
+let shownControls = [];
 function publishControls() {
   if (!Room.code) return;
-  const b = [...document.querySelectorAll("#screen .act button")].map(x => x.textContent.trim());
-  const people = Object.entries(Room.players).map(([uid, p]) => ({ uid, name: Object.values(p?.seats || {}).map(s => s.name).join(" و") }));
+  shownControls = controls();
+  const b = shownControls.map(label);
+  const people = Object.entries(Room.players).map(([uid, p]) => ({ uid, name: Object.values(p?.seats || {}).map(s => s.name).join(" و"), on: p.on !== false }));
   const now = JSON.stringify([b, people]);
   if (now === Room.ctlSent) return;
   Room.ctlSent = now;
@@ -63,10 +115,14 @@ function pressed(p) {
   if (!p || p.id === Room.lastPress) return;
   Room.lastPress = p.id;
   if (p.kick) return void removePhone(p.kick);
-  if (p.n === Room.seq) document.querySelectorAll("#screen .act button")[p.i]?.click();
+  if (p.give) return void Net.set(Room.path("meta/host"), p.give);
+  if (p.n !== Room.seq) return;
+  shownControls[p.i]?.click();
+  document.querySelectorAll("#menu, #people").forEach(m => m.classList.add("fromphone"));
 }
 let ctlTimer = 0;
-new MutationObserver(() => { clearTimeout(ctlTimer); ctlTimer = setTimeout(publishControls, 60); }).observe($("#screen"), { childList: true, subtree: true });
+const soon = () => { ctlTimer ||= setTimeout(() => { ctlTimer = 0; publishControls(); }, 120); };
+new MutationObserver(soon).observe($("#stage"), { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "hidden"] });
 
 /* ---------- the people button: remove someone, or hand the host buttons to a phone ---------- */
 function paintPeople() {
@@ -75,7 +131,7 @@ function paintPeople() {
     <button data-host="${uid}">${Room.host === uid ? "المضيف ✓" : "اختاره مضيف"}</button><button data-kick="${uid}">إخراج</button></p>`).join("") || "<p>ما دخل أحد للحين</p>";
   box?.querySelectorAll("[data-host]").forEach(b => b.onclick = () => Net.set(Room.path("meta/host"), Room.host === b.dataset.host ? "" : b.dataset.host));
   box?.querySelectorAll("[data-kick]").forEach(b => b.onclick = () => removePhone(b.dataset.kick));
-  clearTimeout(ctlTimer); ctlTimer = setTimeout(publishControls, 60);
+  soon();
 }
 function peopleButton(show) {
   $("#peopleBtn")?.remove(); $("#people")?.remove();
@@ -106,11 +162,11 @@ function showWaiting(names) {
 const phonePic = (text, cls = "") => `<div class="phone ${cls}"><i></i><p>${text}</p></div>`;
 const ATRASH_SLIDES = [
   () => `<h2>وش الهدف؟</h2><h1>اكشفوا اللاعب اللي وصله سؤال غير.</h1><div class="phones">${phonePic("كم ساعة تنام؟")}${phonePic("كم ساعة تنام؟")}${phonePic("كم ساعة تقعد على الجوال؟", "odd")}${phonePic("كم ساعة تنام؟")}</div>`,
-  () => `<h2>كيف نلعب؟</h2><ol class="big"><li>📱 سؤالك على جوالك، وهو سر.</li><li>⌨️ لك ٢٠ ثانية تكتب جواب قصير.</li><li>📺 التلفزيون يعرض الأجوبة وسؤال الأغلبية.</li><li>🗣️ تناقشوا ٩٠ ثانية: جواب مين ما يركب؟</li><li>🗳️ كل لاعب يصوّت بالسر من جواله.</li><li>🥁 ينكشف الأطرش.</li></ol>`,
+  () => `<h2>كيف نلعب؟</h2><ol class="big"><li>📱 سؤالك على جوالك، وهو سر.</li><li>⌨️ لك 20 ثانية تكتب جواب قصير.</li><li>📺 التلفزيون يعرض الأجوبة وسؤال الأغلبية.</li><li>🗣️ تناقشوا 90 ثانية: جواب مين ما يركب؟</li><li>🗳️ كل لاعب يصوّت بالسر من جواله.</li><li>🥁 ينكشف الأطرش.</li></ol>`,
   () => `<h2>وش أسوي أنا؟</h2><div class="roles"><div><b>🙂 كل اللاعبين</b><p>سؤالك سر لين يطلع على التلفزيون. لا أحد يقوله، ولا يسأل عن سؤال غيره.</p></div><div><b>🤔 الأطرش</b><p>سؤال التلفزيون غير سؤالك؟ أنت الأطرش. جوابك يبان لسؤالهم، وصوتك على غيرك.</p></div><div><b>🎤 المضيف</b><p>يمشّي الشاشات ويفتح التصويت. ويلعب معكم.</p></div></div>`,
-  () => `<h2>كيف أكسب نقاط؟</h2><div class="roles two"><div><b>🎯 صوتك على الأطرش</b><em>+٢٠٠</em></div><div><b>🕵️ أطرش ونجا</b><em>+٣٠٠</em></div></div><p>مثال: ٧ لاعبين، وسعد الأطرش. صوّت عليه لاعبين من ٦. لكل واحد منهم ٢٠٠ نقطة. وسعد نجا وله ٣٠٠ نقطة.</p>`,
+  () => `<h2>كيف أكسب نقاط؟</h2><div class="roles two"><div><b>🎯 صوتك على الأطرش</b><em>+200</em></div><div><b>🕵️ أطرش ونجا</b><em>+300</em></div></div><p>مثال: 7 لاعبين، وسعد الأطرش. صوّت عليه لاعبين من 6. لكل واحد منهم 200 نقطة. وسعد نجا وله 300 نقطة.</p>`,
   () => `<h2>انتبه</h2><h1>لا أحد يقول سؤاله أو يسأل عن سؤال غيره.</h1><ol class="big"><li>⏳ خلص وقتك؟ تفوتك هالمرة بس.</li><li>➖ ما فيه خصم نقاط.</li><li>🙅 اسمك ما يطلع لك في التصويت.</li><li>🛟 ينجو الأطرش لو صوّت عليه أقل من النص.</li><li>🏁 آخر الجولات، أكثر نقاط يفوز.</li></ol>`,
-  () => `<h2>مثال: جولة كاملة</h2><p>سؤال الأغلبية: «كم فنجال قهوة تشرب في اليوم؟» · سؤال سعد: «كم مرة تفتح جوالك في الساعة؟»</p><div class="answers ex"><div><span>نوف</span><b>٣</b></div><div><span>فهد</span><b>٢</b></div><div class="odd"><span>سعد</span><b>٤٠!</b></div><div><span>دانة</span><b>١</b></div></div><p>المجلس كله: «أربعين فنجال يا سعد؟!» · الثلاثة صوّتوا على سعد: لكل واحد ٢٠٠ نقطة. لو ما صوّت عليه إلا نوف، ينجو سعد: ٢٠٠ لنوف و٣٠٠ له.</p>`,
+  () => `<h2>مثال: جولة كاملة</h2><p>سؤال الأغلبية: «كم فنجال قهوة تشرب في اليوم؟» · سؤال سعد: «كم مرة تفتح جوالك في الساعة؟»</p><div class="answers ex"><div><span>نوف</span><b>3</b></div><div><span>فهد</span><b>2</b></div><div class="odd"><span>سعد</span><b>40!</b></div><div><span>دانة</span><b>1</b></div></div><p>المجلس كله: «أربعين فنجال يا سعد؟!» · الثلاثة صوّتوا على سعد: لكل واحد 200 نقطة. لو ما صوّت عليه إلا نوف، ينجو سعد: 200 لنوف و300 له.</p>`,
 ];
 async function instructions() {
   for (let i = 0; i < ATRASH_SLIDES.length; i++) {
@@ -157,8 +213,8 @@ async function atrashRound(n, total, practice) {
   scene(`<h1>${practice ? "هذي تجربة، وما انحسبت" : "النقاط"}</h1><div class="results people">${people.filter(p => pts[p.id]).map(p => who(p, "happy", `<i>+${AR(pts[p.id])}</i>`)).join("") || "<p>ما أحد أخذ نقاط</p>"}</div>`, "peoplescreen"); await go(practice ? "ابدأوا الجد" : "كمّلوا");
 }
 const atrashHow = { who: "كل اللاعبين. وواحد منهم سؤاله غير، وهو ما يدري.", goal: "اكشفوا اللاعب اللي وصله سؤال غير.", steps: ["كل لاعب ياخذ سؤاله بالسر.", "كل لاعب يعطي جواب قصير، بدون السؤال.", "ينكشف سؤال الأغلبية. تناقشوا، وصوّتوا."],
-  score: "صوتك على الأطرش؟ ٢٠٠ نقطة. صوّت عليه أقل من النص؟ له ٣٠٠.", end: "جولتين أو ٣.", special: "لا أحد يقول سؤاله قبل ينكشف.",
-  example: ["الأغلبية: «كم فنجال قهوة تشرب؟»", "الأطرش: «كم مرة تفتح جوالك؟»", "الأجوبة: ٢ … ٣ … «خمسين!»", "الكل صوّت عليه."] };
+  score: "صوتك على الأطرش؟ 200 نقطة. صوّت عليه أقل من النص؟ له 300.", end: "جولتين أو 3.", special: "لا أحد يقول سؤاله قبل ينكشف.",
+  example: ["الأغلبية: «كم فنجال قهوة تشرب؟»", "الأطرش: «كم مرة تفتح جوالك؟»", "الأجوبة: 2 … 3 … «خمسين!»", "الكل صوّت عليه."] };
 async function atrashRun() {
   const total = S.mode !== "mm" ? 3 : live().length > 10 && !Secret.phones ? 1 : 2;     // a big group with eyes shut takes long
   for (let n = 1; n <= total; n++) await atrashRound(n, total);

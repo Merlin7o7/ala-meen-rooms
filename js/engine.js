@@ -2,10 +2,10 @@
 "use strict";
 const $ = s => document.querySelector(s);
 const FAST = new URLSearchParams(location.search).has("fast");   // test mode: waits 20x shorter
-const AR = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
+const AR = n => String(n);                                        // one kind of number everywhere: 1 2 3
 const rnd = n => Math.floor(Math.random() * n);
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-/** Arabic counting: qty(3, POINTS) -> «٣ نقاط», qty(2, …) -> «نقطتين» */
+/** Arabic counting: qty(3, POINTS) -> «3 نقاط», qty(2, …) -> «نقطتين» */
 const qty = (n, [one, two, few, many]) => { const m = Math.abs(n) % 100; return n === 1 ? one : n === 2 ? two : `${AR(n)} ${m >= 3 && m <= 10 ? few : many}`; };
 const POINTS = ["نقطة وحدة", "نقطتين", "نقاط", "نقطة"], TILES = ["خانة وحدة", "خانتين", "خانات", "خانة"], TIMES = ["مرة وحدة", "مرتين", "مرات", "مرة"];
 const pickOne = a => a[rnd(a.length)];
@@ -236,7 +236,7 @@ function award(points, why = "") {
       if (S.boost === k) v *= 1.5;
       if (t.armed) { v *= 2; t.armed = false; toast(`دبل لـ${t.name} ✓`); }
       t.streak++;
-      if (t.streak === 3) { v += 100; t.streak = 0; toast(`٣ ورا بعض لـ${t.name}! ١٠٠ نقطة زيادة`); stat(k, "streaks"); }
+      if (t.streak === 3) { v += 100; t.streak = 0; toast(`3 ورا بعض لـ${t.name}! 100 نقطة زيادة`); stat(k, "streaks"); }
     } else {
       if (t.shield) { t.shield = false; toast(`درع ${t.name} صدّها!`); continue; }
       t.streak = 0;
@@ -304,7 +304,7 @@ function countUp(el, t) {
 }
 function usePower(k, i) {
   if (document.querySelector("#power")) return;
-  const card = T(k).cards[i], text = { x2: "نقاطكم الجاية دبل.", shield: "أول خصم أو خطفة عليكم ما تمشي.", grab: "تاخذون ١٥٠ نقطة من المتصدر." }[card];
+  const card = T(k).cards[i], text = { x2: "نقاطكم الجاية دبل.", shield: "أول خصم أو خطفة عليكم ما تمشي.", grab: "تاخذون 150 نقطة من المتصدر." }[card];
   const box = document.createElement("div");
   box.id = "power";
   box.innerHTML = `<div style="--c:${color(k)}">${emblem(card)}<h2>${esc(T(k).name)}: ${POWERS[card]}</h2><p>${text}</p><button class="gold" data-yes>استعملوها</button><button data-no>لا، خلّوها</button></div>`;

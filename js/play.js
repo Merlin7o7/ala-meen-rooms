@@ -2,21 +2,21 @@
    locked or refreshed phone lands on the same step. */
 "use strict";
 const $ = s => document.querySelector(s);
-const AR = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
+const AR = n => String(n);                                        // one kind of number everywhere: 1 2 3
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const keep = { get: k => { try { return localStorage.getItem("alameen.phone." + k) || ""; } catch { return ""; } }, set: (k, v) => { try { localStorage.setItem("alameen.phone." + k, v); } catch {} } };
 const Q = new URLSearchParams(location.search);
 let code = (Q.get("r") || keep.get("code" + (Q.get("u") || "")) || "").toUpperCase();
-let me = null, meta = null, screen_ = {}, inbox = {}, outbox = {}, ctl = null, kicked = false, offs = [], hostOffs = [], shownFor = "", drawn = "", until = 0, online = true;
+let me = null, meta = null, screen_ = {}, inbox = {}, outbox = {}, ctl = null, kicked = false, offs = [], hostOffs = [], shownFor = "", revealed = "", tab = "game", lastTask = "", answered = "", drawn = "", until = 0, online = true;
 const path = p => `rooms/${code}${p ? "/" + p : ""}`;
 
 const RULES = `<h2>مين الأطرش؟</h2><p><b>وش الهدف؟</b> اكشفوا اللاعب اللي وصله سؤال غير.</p>
-<ol><li>سؤالك على جوالك، وهو سر.</li><li>لك ٢٠ ثانية تكتب جواب قصير.</li><li>التلفزيون يعرض الأجوبة وسؤال الأغلبية.</li><li>تناقشوا: جواب مين ما يركب؟</li><li>التصويت من جوالك. اسمك ما يطلع لك.</li></ol>
+<ol><li>سؤالك على جوالك، وهو سر.</li><li>لك 20 ثانية تكتب جواب قصير.</li><li>التلفزيون يعرض الأجوبة وسؤال الأغلبية.</li><li>تناقشوا: جواب مين ما يركب؟</li><li>التصويت من جوالك. اسمك ما يطلع لك.</li></ol>
 <p><b>سؤال التلفزيون غير سؤالك؟ أنت الأطرش.</b> مهمتك: جوابك يبان لسؤالهم. وصوتك على غيرك.</p>
-<p><b>كيف أكسب نقاط؟</b> صوتك على الأطرش؟ لك ٢٠٠ نقطة. ينجو الأطرش لو صوّت عليه أقل من النص. الأطرش اللي ينجو له ٣٠٠ نقطة. ما فيه خصم.</p>`;
+<p><b>كيف أكسب نقاط؟</b> صوتك على الأطرش؟ لك 200 نقطة. ينجو الأطرش لو صوّت عليه أقل من النص. الأطرش اللي ينجو له 300 نقطة. ما فيه خصم.</p>`;
 
 const BOARD_RULES = `<h2>لوحة المملكة</h2><p><b>وش الهدف؟</b> أكثر دلال يفوز. تعادلتوا؟ أكثر نقاط يفوز.</p>
-<ol><li>كل جولة لعبة كاملة. الأول ٦ خطوات، الثاني ٤، الثالث ٣، والباقين خطوتين.</li><li>اختيار سري: خطوتين زيادة، أو ١٢٠ نقطة، أو ساهر، أو خطوة.</li><li>وصلت الدلّة أو عدّيتها؟ لك تشتريها. أكثر من لاعب؟ مزاد بالسر.</li><li>من الجولة ٣: تشتري المكان. كل ما وقف عنده غيرك، لك ٦٠ نقطة.</li><li>السهرة الكاملة بعد المفاجأة: فيه مترو وأغراض.</li></ol>`;
+<ol><li>كل جولة لعبة كاملة. الأول 6 خطوات، الثاني 4، الثالث 3، والباقين خطوتين.</li><li>اختيار سري: خطوتين زيادة، أو 120 نقطة، أو كمين، أو خطوة.</li><li>وصلت الدلّة أو عدّيتها؟ لك تشتريها. أكثر من لاعب؟ مزاد بالسر.</li><li>من الجولة 3: تشتري المكان. كل ما وقف عنده غيرك، لك 60 نقطة.</li><li>السهرة الكاملة بعد المفاجأة: فيه مترو وأغراض.</li></ol>`;
 function show(html) { if (html !== drawn) { drawn = html; $("#main").innerHTML = html; return true; } return false; }
 
 /* ---------- joining ---------- */
@@ -38,7 +38,7 @@ function joinForm(err = "") {
     const names = [...document.querySelectorAll("[data-name]")].map(x => x.value.trim());
     code = ($("#code")?.value || code).trim().toUpperCase();
     const fail = m => { err = m; paint(); };
-    if (!/^[A-Z]{4}$/.test(code)) return fail("الرمز ٤ حروف على التلفزيون");
+    if (!/^[A-Z]{4}$/.test(code)) return fail("الرمز 4 حروف على التلفزيون");
     if (names.some(n => !n)) return fail("ناقص اسم");
     const m = await Net.get(path("meta")).catch(() => null);
     if (!m) return fail("ما فيه غرفة بهالرمز");
@@ -76,8 +76,14 @@ function sameVersion() {
 
 function header() {
   const names = Object.values(me?.seats || {});
-  $("#head").innerHTML = names.length ? `${hero(names[0].hero, "happy")}<b>${names.map(s => esc(s.name)).join(" و")}</b><span dir="ltr">${code}</span><button id="help" aria-label="الشرح">؟</button>` : "";
-  const h = $("#help"); if (h) h.onclick = () => { $("#rules").innerHTML = `${screen_.game === "mm" ? BOARD_RULES : RULES}<button class="btn" id="close">رجوع للعبة</button>`; $("#rules").hidden = false; $("#close").onclick = () => $("#rules").hidden = true; };
+  $("#head").innerHTML = names.length ? `${hero(names[0].hero, "happy")}<b>${names.map(s => esc(s.name)).join(" و")}</b><span dir="ltr">${code}</span><button id="cards">🃏 دليل البطاقات</button><button id="help" aria-label="الشرح">؟</button>` : "";
+  const h = $("#help"); if (h) h.onclick = () => sheet(screen_.game === "mm" ? BOARD_RULES : RULES);
+  const c = $("#cards"); if (c) c.onclick = () => sheet(`<h2>دليل البطاقات</h2>${Cards.groups(!!meta?.short).map(g => `<h2 style="color:${g.color}">${g.title}</h2>${g.later ? "<p>تطلع بعد نص السهرة</p>" : ""}${g.note ? `<p>${g.note}</p>` : ""}${g.cards.map(x => Cards.face(x)).join("")}`).join("")}`);
+}
+function sheet(html) {
+  $("#rules").innerHTML = `<button class="btn" id="close">رجوع للعبة</button>${html}<button class="btn ghost" id="close2">رجوع للعبة</button>`;
+  $("#rules").hidden = false; $("#rules").scrollTop = 0;
+  $("#close").onclick = $("#close2").onclick = () => $("#rules").hidden = true;
 }
 
 function banner() {
@@ -87,12 +93,32 @@ function banner() {
 
 /** what this phone should be doing now */
 function paint() {
-  if (kicked) { $("#host").hidden = true; return void show(`<h1>المضيف طلّعك من الغرفة</h1>`); }
+  if (kicked) { $("#host").hidden = $("#tabs").hidden = true; return void show(`<h1>المضيف طلّعك من الغرفة</h1>`); }
   if (!me) return;
   header();
   banner();
+  const ids = Object.keys(me.seats), waiting = meta ? ids.filter(i => inbox[i] && outbox[i]?.step !== inbox[i].step) : [];
+  // the host phone has two separate screens: the host's buttons, and this player's own game
+  const hosting = !!hostOffs.length;
+  const now = waiting.map(i => i + inbox[i].step).join();
+  if (now !== lastTask) { lastTask = now; tab = now ? "game" : "host"; }
+  $("#tabs").hidden = !hosting;
+  if (hosting) {
+    $("#tabs").innerHTML = `<button data-tab="game" class="${tab === "game" ? "on" : ""}">لعبتي${waiting.length ? " •" : ""}</button><button data-tab="host" class="${tab === "host" ? "on" : ""}">🎤 المضيف</button>`;
+    document.querySelectorAll("[data-tab]").forEach(x => x.onclick = () => { tab = x.dataset.tab; revealed = ""; paint(); paintHost(); });
+  }
+  $("#main").hidden = hosting && tab === "host";
+  paintHost();
   if (!meta) return void show(`<h1>الغرفة تسكّرت</h1>`);
-  const ids = Object.keys(me.seats), waiting = ids.filter(i => inbox[i] && outbox[i]?.step !== inbox[i].step);
+  // asked to be the host: answer that first, the game waits under it
+  const [offerUid, nonce] = (meta.offer || "").split("|");
+  if (offerUid === Net.uid && meta.host !== Net.uid && answered !== nonce) {
+    if (show(`<div class="big">🎤</div><h1>أنت المضيف؟</h1><p>المضيف يمشّي السهرة من جواله، ويلعب عادي.</p><button class="btn" id="yes">إيه، أنا المضيف</button><button class="btn ghost" id="no">لا، واحد غيري</button>`)) {
+      const reply = v => { answered = nonce; Net.set(path(`outbox/${Net.uid}/${ids.includes("1") ? 0 : 1}`), { step: "host:" + nonce, v }).catch(() => {}); paint(); };
+      $("#yes").onclick = () => reply("yes"); $("#no").onclick = () => reply("no");
+    }
+    return;
+  }
   if (!waiting.length) {
     const sent = ids.some(i => inbox[i]);
     return void show(`${screen_.round ? `<h2>${screen_.round}</h2>` : ""}<div class="big">${sent ? "✅" : "📺"}</div><h1>${sent ? "وصل جوابك ✓" : esc(screen_.now || "عيونك على التلفزيون")}</h1>${screen_.wait ? `<p>ننتظر ${esc(screen_.wait)}.</p>` : sent ? "<p>عيونك على التلفزيون</p>" : ""}`);
@@ -100,7 +126,12 @@ function paint() {
   const seat = waiting[0], task = inbox[seat], who = esc(me.seats[seat].name), key = seat + task.step;
   // on a shared phone, nothing private appears until the right person says they are holding it
   if (ids.length > 1 && shownFor !== key) {
-    if (show(`<h2>الدور على</h2><h1>${who}</h1><p>الجوال معك؟ لا أحد يشوف</p><button class="btn" id="mine">أنا ${who}</button>`)) $("#mine").onclick = () => { shownFor = key; paint(); };
+    if (show(`<h2>الدور على</h2><h1>${who}</h1><p>الجوال معك؟ تأكد ما أحد يشوف</p><button class="btn" id="mine">أنا ${who}</button>`)) $("#mine").onclick = () => { shownFor = revealed = key; paint(); };
+    return;
+  }
+  // a secret never appears by itself
+  if ((task.type === "secret" || task.type === "text") && revealed !== key) {
+    if (show(`<div class="big">🙈</div><h1>عندك سر</h1><p>تأكد ما أحد يشوف</p><button class="btn" id="peek">ورّني</button>`)) $("#peek").onclick = () => { revealed = key; paint(); };
     return;
   }
   const send = v => Net.set(path(`outbox/${Net.uid}/${seat}`), { step: task.step, v }).catch(() => { $(".err").textContent = "ما وصل. مرة ثانية"; });
@@ -112,7 +143,7 @@ function paint() {
       $("#send").onclick = go; $("#ans").onkeydown = e => { if (e.key === "Enter") go(); };
     }
   } else if (task.type === "menu") {
-    if (show(`${clock}<h1>${esc(task.q)}</h1><p class="sub">${esc(task.sub)}</p>${task.options.map(o => `<button class="btn opt" data-v="${esc(o.id)}"><b>${esc(o.name)}</b><span>${AR(esc(o.note))}</span><em>${esc(o.tag)}</em></button>`).join("")}<p class="err"></p>`))
+    if (show(`${clock}<h1>${esc(task.q)}</h1><p class="sub">${esc(task.sub)}</p>${task.options.map(o => `<button class="btn opt" data-v="${esc(o.id)}">${cardOf(o.id)}<b>${esc(o.name)}</b><span>${AR(esc(o.note))}</span><em>${esc(o.tag)}</em></button>`).join("")}<p class="err"></p>`))
       document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => send(b.dataset.v));
   } else if (task.type === "quiz") {
     if (show(`${clock}<h2>أسرع جواب صح يمشي أكثر</h2><div class="q">${esc(task.q)}</div>${task.options.map((o, i) => `<button class="btn" data-v="${i}">${esc(o)}</button>`).join("")}<p class="err"></p>`))
@@ -131,32 +162,42 @@ function paint() {
     }
     return;
   } else if (task.type === "secret") {
-    show(`<h2>${esc(task.q)}</h2><div class="q">${esc(task.word)}</div><p>لا أحد يشوف جوالك</p>`);
+    if (show(`<h2>${esc(task.q)}</h2><div class="q">${esc(task.word)}</div><p>لا أحد يشوف جوالك</p><button class="btn ghost" id="hide">أخفِه</button>`)) $("#hide").onclick = () => { revealed = ""; paint(); };
     return;
   } else if (show(`${clock}<h2>${esc(task.q)}</h2>${(task.options || []).map(o => `<button class="btn" data-v="${esc(o.id)}">${esc(o.name)}</button>`).join("")}<p class="err"></p>`)) {
     document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => send(b.dataset.v));
   }
   tick();
 }
+const cardOf = id => { const c = Cards.find(id.startsWith("trap:") ? "trap" : id.startsWith("item:") ? id.slice(5) : id); return c ? `<i class="mini" style="--c:${c.color}">${Cards.pic(c)}</i>` : ""; };
 function tick() { const el = $(".time"); if (el) el.textContent = AR(Math.max(0, Math.ceil((until - Net.now()) / 1000))); }
 setInterval(tick, 500);
 
-/* ---------- the host's buttons, only on the phone the TV chose ---------- */
+/* ---------- the host's buttons, only on the phone that is the host ---------- */
+let awake = null;
+const stayAwake = async () => { try { if (hostOffs.length && document.visibilityState === "visible") awake = await navigator.wakeLock?.request("screen"); } catch {} };   // a sleeping phone drops the room
+document.addEventListener("visibilitychange", stayAwake);
 function hostWatch() {
   const mine = meta?.host === Net.uid;
   if (mine === !!hostOffs.length) return;
-  hostOffs.forEach(f => f()); hostOffs = []; ctl = null;
-  if (mine) hostOffs = [Net.on(path("ctl"), v => { ctl = v; paintHost(); })];
-  paintHost();
+  hostOffs.forEach(f => f()); hostOffs = []; ctl = null; lastTask = null;
+  if (mine) { hostOffs = [Net.on(path("ctl"), v => { ctl = v; paintHost(); })]; stayAwake(); }
+  else awake?.release?.().catch(() => {});
 }
+let hostDrawn = "";
 function paintHost() {
   const box = $("#host");
-  box.hidden = !hostOffs.length || !ctl;
-  if (box.hidden) return;
-  box.innerHTML = `<h2>أزرار المضيف</h2>${(ctl.b || []).map((t, i) => `<button class="btn ${i ? "ghost" : ""}" data-i="${i}">${esc(t)}</button>`).join("") || "<p>ما فيه أزرار الحين</p>"}
-    <details><summary>إخراج لاعب</summary>${(ctl.people || []).filter(p => p.uid !== Net.uid).map(p => `<p>${esc(p.name)}<button data-kick="${p.uid}">إخراج</button></p>`).join("")}</details>`;
-  const press = x => Net.set(path("press"), { id: Math.random().toString(36).slice(2), ...x });
+  box.hidden = !hostOffs.length || tab !== "host";
+  if (box.hidden) return void (hostDrawn = "", box.innerHTML = "");
+  const others = (ctl?.people || []).filter(p => p.uid !== Net.uid);
+  const html = `<h2>أزرار المضيف</h2>${(ctl?.b || []).map((t, i) => `<button class="btn ${i ? "ghost" : ""}" data-i="${i}">${esc(t)}</button>`).join("") || "<p>ما فيه أزرار الحين</p>"}
+    <details><summary>انقل المضيف لجوال ثاني</summary>${others.filter(p => p.on !== false).map(p => `<p>${esc(p.name)}<button data-give="${p.uid}">يصير المضيف</button></p>`).join("") || "<p>ما فيه جوال ثاني</p>"}</details>
+    <details><summary>إخراج لاعب</summary>${others.map(p => `<p>${esc(p.name)}<button data-kick="${p.uid}">إخراج</button></p>`).join("")}</details>`;
+  if (html + ctl?.n === hostDrawn) return;
+  hostDrawn = html + ctl?.n; box.innerHTML = html;
+  const press = x => Net.set(path("press"), { id: Math.random().toString(36).slice(2), ...x }).catch(() => {});
   box.querySelectorAll("[data-i]").forEach(b => b.onclick = () => press({ n: ctl.n, i: +b.dataset.i }));
+  box.querySelectorAll("[data-give]").forEach(b => b.onclick = () => press({ give: b.dataset.give }));
   box.querySelectorAll("[data-kick]").forEach(b => b.onclick = () => press({ kick: b.dataset.kick }));
 }
 

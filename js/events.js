@@ -8,9 +8,9 @@ const move = (from, to, v) => { v = Math.min(v, T(from).score); T(from).score -=
 
 const EVENTS = [
   { icon: "x2", name: "النقاط دبل!", text: "نقاط اللعبة الجاية دبل.", go: () => { S.mult = 2; return "اللعبة الجاية: النقاط دبل"; } },
-  { icon: "coin", name: "ضريبة المجلس", text: "المتصدر يدفع ١٠٠ نقطة للمجلس.", go: () => { const k = leader(); gain(k, -100); return `${T(k).name}: دفعتوا الضريبة`; } },
-  { icon: "gift", name: "العيدية", text: "كل فريق له ١٠٠ نقطة. والأخير له ٢٥٠.", go: () => { const l = trailer(); award(Object.fromEntries(teamIds().map(k => [k, k === l ? 250 : 100])), "العيدية"); return `${T(l).name}: لكم العيدية الكبيرة`; } },
-  { icon: "swap", name: "فزعة", text: "المتصدر يعطي الأخير ٢٠٠ نقطة.", go: () => { const a = leader(), b = trailer(), v = move(a, b, 200); return v ? `${T(a).name} فزعوا بـ${AR(v)}` : "ما فيه نقاط للفزعة!"; } },
+  { icon: "coin", name: "ضريبة المجلس", text: "المتصدر يدفع 100 نقطة للمجلس.", go: () => { const k = leader(); gain(k, -100); return `${T(k).name}: دفعتوا الضريبة`; } },
+  { icon: "gift", name: "العيدية", text: "كل فريق له 100 نقطة. والأخير له 250.", go: () => { const l = trailer(); award(Object.fromEntries(teamIds().map(k => [k, k === l ? 250 : 100])), "العيدية"); return `${T(l).name}: لكم العيدية الكبيرة`; } },
+  { icon: "swap", name: "فزعة", text: "المتصدر يعطي الأخير 200 نقطة.", go: () => { const a = leader(), b = trailer(), v = move(a, b, 200); return v ? `${T(a).name} فزعوا بـ${AR(v)}` : "ما فيه نقاط للفزعة!"; } },
   { icon: "swap", name: "قلب الطاولة", text: "المتصدر يعطي الأخير ربع الفرق، ويعطيه الأخير مثله.", go: () => { const a = leader(), b = trailer(), v = Math.floor((T(a).score - T(b).score) / 40) * 10; const m = move(a, b, v); return m ? `انتقلت ${AR(m)} من ${T(a).name} إلى ${T(b).name}` : "الفرق صغير، ما يحتاج!"; } },
   { icon: "card", name: "بطاقة هدية", text: "الأخير له بطاقة قوة.", go: () => { const k = trailer(); return `${T(k).name}: لكم بطاقة «${giveCard(k)}»`; } },
   { icon: "box", name: "صندوق الحظ", text: "الأخير يختار صندوق. واحد فيه كنز، وواحد فيه فخ.", go: async () => {
@@ -19,7 +19,7 @@ const EVENTS = [
       const c = await ask([0, 1, 2].map(i => [`${emblem("box")}<span>${AR(i + 1)}</span>`, i, "boxbtn"]), "boxes");
       await drum(900);
       if (boxes[c] === "card") return `بطاقة «${giveCard(k)}»`;
-      gain(k, boxes[c]); return boxes[c] > 0 ? "الكنز! +٣٠٠" : "الفخ! −١٠٠";
+      gain(k, boxes[c]); return boxes[c] > 0 ? "الكنز! +300" : "الفخ! −100";
     } },
   { icon: "coin", name: "دبل أو راحت", text: "المتصدر يقدر يراهن بربع نقاطه على قرعة عملة.", go: async () => {
       const k = leader(), v = Math.max(50, Math.round(T(k).score / 40) * 10);
@@ -28,7 +28,7 @@ const EVENTS = [
       view(`<div class="coinflip">${emblem("coin", "huge")}</div>`); await drum(1300);
       const win = Math.random() < .5; gain(k, win ? v : -v); return win ? `كسبتوا ${AR(v)}!` : `خسرتوا ${AR(v)}…`;
     } },
-  { icon: "star", name: "السؤال الخاطف", text: "سؤال صعب للكل. أول جواب صح له ٣٠٠ نقطة. الغلط يخصم ١٠٠.", go: async () => {
+  { icon: "star", name: "السؤال الخاطف", text: "سؤال صعب للكل. أول جواب صح له 300 نقطة. الغلط يخصم 100.", go: async () => {
       const c = pickOne(QUIZ.filter(c => c.name !== "أعلام الدول")), [q] = draw("flash." + c.id, c.list.filter(x => x.lv >= 2 && !x.img));
       view(`<p class="kicker">${c.name}</p><div class="panel question"><h2 class="q">${q.q}</h2></div>`);
       await timed(30, [["أحد جاوب", 1]]);
@@ -37,9 +37,9 @@ const EVENTS = [
       view(`<p>الجواب</p><div class="answer">${q.a[0]}</div>`);
       if (k < 0) { await go(); return "راحت عليكم"; }
       const ok = await ask([["جواب صح ✓", true, "yes"], ["جواب غلط ✗", false, "no"]]);
-      gain(k, ok ? 300 : -100); return `${T(k).name} ${ok ? "+٣٠٠" : "−١٠٠"}`;
+      gain(k, ok ? 300 : -100); return `${T(k).name} ${ok ? "+300" : "−100"}`;
     } },
-  { icon: "dare", name: "على الثانية", text: "لاعب من كل فريق يعد ١٠ ثواني في قلبه. خلصت؟ يقول «وقف».", go: async () => {
+  { icon: "dare", name: "على الثانية", text: "لاعب من كل فريق يعد 10 ثواني في قلبه. خلصت؟ يقول «وقف».", go: async () => {
       const got = [];
       for (const k of teamIds()) {
         view(`${mascot(k, "sly", "mid")}<h1>${esc(T(k).name)}: وقّفوا عند ${AR(10)} ثواني</h1><p>بدون ساعة ولا عد بصوت</p>`); await go("ابدأ");
@@ -47,18 +47,18 @@ const EVENTS = [
         got[k] = (performance.now() - t0) / 1000;
       }
       const off = got.map(s => Math.abs(s - 10)), k = off.indexOf(Math.min(...off));
-      gain(k, 200); return `${T(k).name} وقّفوا عند ${AR(got[k].toFixed(1))}: +٢٠٠`;
+      gain(k, 200); return `${T(k).name} وقّفوا عند ${AR(got[k].toFixed(1))}: +200`;
     } },
   { icon: "dare", name: "المزاد", text: "زايدوا: كم اسم تقدرون تعدّون؟", go: async () => {
       const [[, topic]] = draw("bid", CONTENT.ten.filter(x => x[0] < 3));
-      view(`<h1>${topic}</h1><p>كل فريق يزايد: «نعد ٥!»… مين أخذ المزاد؟</p>`);
+      view(`<h1>${topic}</h1><p>كل فريق يزايد: «نعد 5!»… مين أخذ المزاد؟</p>`);
       const k = await askTeam(teamIds());
       view(`<h1>${topic}</h1><p>${esc(T(k).name)}، عدّوها</p>`);
       const ok = await timed(30, [["تم ✓", "yes", "yes"], ["ما تم ✗", "no", "no"]]) === "yes";
-      gain(k, ok ? 250 : -100); return `${T(k).name} ${ok ? "+٢٥٠" : "−١٠٠"}`;
+      gain(k, ok ? 250 : -100); return `${T(k).name} ${ok ? "+250" : "−100"}`;
     } },
   { icon: "swap", name: "تحالف مؤقت", text: "آخر فريقين حلفاء لعبة وحدة. كسب واحد؟ للثاني نص نقاطه.", when: () => S.teams.length >= 3, go: () => { const [a, b] = ranking().slice(-2); S.ally = [a, b]; return `${T(a).name} و${T(b).name} صاروا حلفاء`; } },
-  { icon: "eye", name: "رهان سري", text: "كل فريق يختار بالسر مين يجمع أكثر في اللعبة الجاية. الاختيار الصح له ٢٠٠ نقطة.", go: async () => {
+  { icon: "eye", name: "رهان سري", text: "كل فريق يختار بالسر مين يجمع أكثر في اللعبة الجاية. الاختيار الصح له 200 نقطة.", go: async () => {
       const reps = teamIds().map(k => ({ ...(members(k).find(p => Secret.seat(p)) || { id: -1 - k, name: T(k).name, team: k }) }));
       const got = await Secret.collect(reps, p => ({ type: "pick", q: "على مين تراهنون؟", options: [...teamIds().map(j => ({ id: String(j), name: T(j).name })), { id: "-1", name: "ما نبي نراهن" }] }),
         `<h1>رهان سري</h1>`, 20, { draw: view });

@@ -32,13 +32,17 @@ const Secret = {
 
   /** the screen way: only `who` looks; it hides on a tap or after a few seconds */
   async screen(who, html, draw = (h, c) => this.draw(h, c)) {
+    this.local(true);
     draw(`${emblem("closed", "huge")}<h1>الكل يغمّض</h1><h2>إلا <em>${who}</em></h2>`, "dim");
     await go("الكل مغمّض");
     Sound.thud(); draw(`${card(html, "secret")}<p>احفظوها… بتختفي بعد شوي</p>`, "dim");
     await Promise.race([go("حفظتها، أخفوها"), sleep(9000)]);
     draw(`${emblem("eye", "huge")}<h1>فتّحوا!</h1>`, "dim"); Sound.whoosh();
     await sleep(1100);
+    this.local(false);
   },
+  /** someone is using the TV itself (no phone): its buttons stay while they do */
+  local(on) { document.body.classList.toggle("local-turn", on); },
 
   /** items: [{ to: [person, …], q: "the line above it", word: "the secret (may hold tags)" }] */
   async show(items, draw = (h, c) => this.draw(h, c)) {
@@ -74,8 +78,10 @@ const Secret = {
       this.draw(`<h1>📱 على جوال المضيف</h1>`, "dim"); await go("قريته");
       return;
     }
-    this.draw(`${emblem("closed", "huge")}<h1>الكل يغمّض</h1><h2>إلا المضيف</h2>`, "dim"); await go("الكل مغمّض");
+    this.local(true);
+    this.draw(`${emblem("closed", "huge")}<h1>⚠️ الجواب بيطلع على التلفزيون</h1><h2>الكل يغمّض إلا المضيف</h2>`, "dim"); await go("الكل مغمّض");
     this.draw(`<p>${title}</p>${html}`, "dim"); await go("حفظتها");
+    this.local(false);
   },
 
   /**
@@ -119,6 +125,7 @@ const Secret = {
   },
   /** one person answers on the TV while everyone else has their eyes shut */
   async askScreen(p, t, draw) {
+    this.local(true);
     draw(`${emblem("closed", "huge")}<h1>الكل يغمّض</h1><h2>إلا <em>${esc(p.name)}</em></h2>`, "dim"); await go("الكل مغمّض");
     const head = `<h2>${esc(p.name)}</h2><h1>${t.q}</h1>${t.sub ? `<p>${t.sub}</p>` : ""}`;
     let v;
@@ -138,6 +145,7 @@ const Secret = {
       v = await ask(t.options.map(o => [o.tag ? `<b>${o.name}</b><small>${o.tag}</small>` : esc(o.name), o.id, "name"]), "names");
     }
     draw(`${emblem("eye", "huge")}<h1>فتّحوا!</h1>`, "dim"); Sound.whoosh(); await sleep(900);
+    this.local(false);
     return v;
   },
   /** not a secret: the host reads the hands, one option at a time */
