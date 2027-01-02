@@ -4,6 +4,7 @@
 
 const Room = {
   code: "", players: {}, outbox: {}, host: "", offs: [], seq: 0, lastPress: "", ctlSent: "",
+  offer: "", declined: new Set(), lost: 0,          // who is being asked to be the host
   data: store.get("room", null),                   // {code, round, scores, used} survives a refresh of the TV
   path: p => `rooms/${Room.code}${p ? "/" + p : ""}`,
   keep() { store.set("room", this.data); },
@@ -57,7 +58,7 @@ const askForHost = () => Room.data?.device === "other" || Room.data?.device === 
 /** offer the role to one phone at a time: the first to join, or the next one if the host's phone is gone.
     While a host phone is connected the TV shows no host buttons, only ☰ */
 function hostCheck() {
-  if (!Room.code) return;
+  if (!Room.code || !Room.offs.length) return;              // the room is still opening
   const ph = Room.host && Room.players[Room.host], there = !!ph && ph.on !== false;
   if (there || !Room.host) Room.lost = 0; else Room.lost ||= Date.now();
   const grace = !!ph && !there && Date.now() - Room.lost < HOST_GRACE();
