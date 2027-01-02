@@ -275,7 +275,8 @@ async function buy() {
 async function tileResults() {
   const res = MMG.tiles();
   const many = res.length > 8, cardsIn = r => r.lines.filter(l => l[2]);
-  mmShow(`<h2>وش صار في خاناتكم؟</h2><div class="mm-tiles ${many ? "many" : ""}">${res.map(r => { const p = MMG.byId(r.id), total = r.lines.reduce((n, [, v]) => n + v, 0); return `<div style="--c:${mmColor(p)}"><b>${esc(p.name)}</b><span>${cardsIn(r).length ? cardsIn(r).map(l => Cards.chip(l[2], !many)).join("") : many ? "" : r.lines.map(l => l[0]).join(" · ") || "ولا شي"}</span><em class="${total < 0 ? "bad" : ""}">${total > 0 ? "+" : total < 0 ? "−" : ""}${total ? AR(Math.abs(total)) : ""}</em></div>`; }).join("")}</div>`);
+  const told = !many && res.reduce((n, r) => n + cardsIn(r).length, 0) <= 3;        // each card's explanation only while there is room
+  mmShow(`<h2>وش صار في خاناتكم؟</h2><div class="mm-tiles ${many ? "many" : ""} ${many && res.reduce((n, r) => n + cardsIn(r).length, 0) > 10 ? "crowd" : ""}">${res.map(r => { const p = MMG.byId(r.id), total = r.lines.reduce((n, [, v]) => n + v, 0); return `<div style="--c:${mmColor(p)}"><b>${esc(p.name)}</b><span>${cardsIn(r).length ? cardsIn(r).map(l => Cards.chip(l[2], told)).join("") : many ? "" : r.lines.map(l => l[0]).join(" · ") || "ولا شي"}</span><em class="${total < 0 ? "bad" : ""}">${total > 0 ? "+" : total < 0 ? "−" : ""}${total ? AR(Math.abs(total)) : ""}</em></div>`; }).join("")}</div>`);
   mmTell("شوفوا خانتكم على التلفزيون 👀");
   if (res.some(r => r.trapped)) Sound.no(); else Sound.coin();
   const read = res.some(r => cardsIn(r).length) ? 6000 : 3500;

@@ -743,3 +743,4 @@ body.remote #menu.fromphone,body.remote #people.fromphone{visibility:hidden}body
 /* the story characters leave room for their words and the buttons */
 #screen.mm .mm-scene{gap:6px}#screen.mm .mm-scene .face img{height:260px}#screen.mm .mm-scene h1{font-size:52px;line-height:1.35;margin:0}#screen.mm .mm-scene h2{margin:0}
 #screen.teach{padding-top:0;padding-bottom:0}
+#screen .mm-tiles.crowd .chip b{display:none}
