@@ -1,5 +1,5 @@
 /* One kind of number everywhere: 1 2 3.
-   - Anything typed as ١٢٣ (or ۱۲۳) is accepted and turned into 123.
+   - Arabic-Indic digits typed by anyone are accepted and turned into 123.
    - A sign, score or time inside an Arabic sentence (+100, -150, 2-1, 50%) is kept left to right, so the sign stays
      on the correct side and the number never flips. */
 "use strict";
