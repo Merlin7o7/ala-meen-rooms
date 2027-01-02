@@ -43,7 +43,7 @@ MORE.order = [
 
 /* ═════════ مين أنا؟ ═════════ */
 async function whoami(solo) {
-  for (let i = 0, total = rounds(4, 6); i < total; i++) {
+  for (let i = 0, total = rounds(4, 6); i < total && fits(i); i++) {
     const [answer, all] = draw("whoami", MORE.whoami)[0], clues = all.split("~"), out = new Set();
     let shown = 1, win = null;
     while (win === null) {
@@ -51,11 +51,12 @@ async function whoami(solo) {
       if (!open.length) break;
       const worth = (5 - shown) * 100;
       scene(`<p class="kicker">مين أنا؟ · ${AR(i + 1)} من ${AR(total)} · نقاطها ${AR(worth)}</p><ol class="clues">${clues.slice(0, shown).map(c => `<li>${c}</li>`).join("")}</ol>`, "cluescreen");
-      const r = await ask([["أحد عرف!", "buzz"], shown < 4 ? ["تلميحة زيادة", "more", "ghost"] : ["اكشفوا الجواب", "end", "ghost"]]);
-      if (r === "more") { shown++; Sound.tone(520, .12, "triangle", .2); continue; }
-      if (r === "end") break;
+      const got = await Party.race(live().filter(p => solo ? !out.has(p.id) : !out.has(p.team)), [["أحد عرف!", "buzz"], shown < 4 ? ["تلميحة زيادة", "more", "ghost"] : ["اكشفوا الجواب", "end", "ghost"]]);
+      if (got.tap === "more") { shown++; Sound.tone(520, .12, "triangle", .2); continue; }
+      if (got.tap === "end") break;
       let w;
-      if (solo) w = await pickPlayer(open, "مين؟", "تراجع");
+      if (got.buzz) { w = solo ? got.buzz : got.buzz.team; $(".kicker").innerHTML = `${esc(got.buzz.name)} ضغط أول. جاوب!`; }
+      else if (solo) w = await pickPlayer(open, "مين؟", "تراجع");
       else w = await ask([...open.map(k => teamButton(k)), ["تراجع", -1, "ghost"]], "teams");
       if (w === null || w === -1) continue;
       if (await ask([["صح ✓", true, "yes"], ["غلط ✗", false, "no"]])) win = w;
@@ -70,7 +71,7 @@ async function whoami(solo) {
 
 /* ═════════ رتّبها ═════════ */
 async function order(solo) {
-  for (let i = 0, total = solo ? turns(4, 6) : S.teams.length * rounds(1, 2); i < total; i++) {
+  for (let i = 0, total = solo ? turns(4, 6) : S.teams.length * rounds(1, 2); i < total && fits(i, solo ? 1 : S.teams.length); i++) {
     const p = solo ? nextPerson() : null, k = solo ? p.team : i % S.teams.length;
     const [label, list] = draw("order", MORE.order)[0], four = [];
     for (const it of shuffle(list)) if (four.length < 4 && !four.some(x => x[1] === it[1])) four.push(it);
@@ -105,10 +106,11 @@ async function keypad(head) {
   }
 }
 async function closest(solo) {
-  for (let i = 0, total = S.mode === "mm" ? 3 : rounds(4, 6); i < total; i++) {
+  for (let i = 0, total = S.mode === "mm" ? 3 : rounds(4, 6); i < total && fits(i); i++) {
     const [q, a] = draw("closest", MORE.closest)[0];
     // whoever goes first changes every question: going last is an advantage
     const sides = solo ? Array.from({ length: Math.min(4, live().length) }, nextPerson) : teamIds().map((_, n) => teamIds()[(n + i) % S.teams.length]);
+    if (Party.on) { await closestPhones(solo, i, total, q, a); continue; }
     const name = x => solo ? x.name : T(x).name, said = [];
     scene(`<p class="kicker">${AR(i + 1)} من ${AR(total)}</p>${card(`<h1>${q}</h1>`, "question")}<p>بالترتيب: ${sides.map(x => esc(name(x))).join("، ")}</p>`); await go("قولوا أرقامكم");
     for (const x of sides) said.push(await keypad(`<p class="kicker">${q}</p><h1>${esc(name(x))}: كم؟</h1>`));
@@ -120,6 +122,20 @@ async function closest(solo) {
     else award(Object.fromEntries(winners.map(k => [k, worth])), "الأقرب يكسب");
     await NEXT(i, total);
   }
+}
+
+/** with phones every player enters their own number; in a team game the team of the closest player takes it */
+async function closestPhones(solo, i, total, q, a) {
+  scene(`<p class="kicker">${AR(i + 1)} من ${AR(total)}</p>${card(`<h1>${q}</h1>`, "question")}<p>كل لاعب يكتب رقمه، ولا يقوله</p>`); await go("اكتبوا أرقامكم");
+  const said = await Party.numbers(live(), q), people = live().filter(p => p.id in said);
+  if (!people.length) { scene(`<div class="answer">${AR(a)}</div><h2>ما أحد كتب</h2>`); await NEXT(i, total); return; }
+  const off = p => Math.abs(said[p.id] - a), best = Math.min(...people.map(off)), worth = best ? 300 : 500, winners = people.filter(p => off(p) === best);
+  Sound.drumroll(1); await sleep(900);
+  scene(`<p class="kicker">${q}</p><div class="answer">${AR(a)}</div><ul class="guesses ${people.length > 8 ? "many" : ""}">${[...people].sort((x, y) => off(x) - off(y)).map(p => `<li class="${off(p) === best ? "win" : ""}"><b>${esc(p.name)}</b><span>${AR(said[p.id])}</span></li>`).join("")}</ul><h2>${best ? "الأقرب" : "بالضبط!"}: +${AR(worth)}</h2>`, "keyscreen");
+  Sound.yes(); confetti(40);
+  if (solo) soloAward(Object.fromEntries(winners.map(p => [p.id, worth])), "الأقرب يكسب");
+  else award(Object.fromEntries(winners.map(p => [p.team, worth])), "الأقرب يكسب");
+  await NEXT(i, total);
 }
 
 for (const g of [

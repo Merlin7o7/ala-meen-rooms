@@ -1,9 +1,7 @@
 /* لوحة المملكة, TV side: the board, a turn, and story 1 (دلّة الجدّة). Money and movement rules are in
    mm-rules.js; the events are in mm-events.js; the room and the phones come from tv.js and net.js. */
 "use strict";
-const MM_ART = ["icons/start", "icons/points", "icons/eid", "map/stadium", "icons/points", "icons/points", "map/mukaab", "icons/points",
-  "map/qiddiya", "icons/eid", "map/resort", "icons/points", "map/boulevard", "icons/points", "map/kafd", "icons/points",
-  "map/maraya", "icons/eid", "map/jtower", "icons/points", "map/f1", "icons/points", "map/line", "icons/points"];
+const MM_ART = ["icons/start", "icons/points", "icons/eid", "map/stadium", "cards/duel", "cards/all", "map/mukaab", "icons/points", "map/qiddiya", "icons/eid", "map/resort", "cards/duel", "map/boulevard", "cards/all", "map/kafd", "icons/points", "map/maraya", "icons/eid", "map/jtower", "cards/duel", "map/f1", "icons/points", "map/line", "cards/all"];
 const MMK = { start: "#fff6e0", points: "#ffc933", luck: "#12a982", duel: "#e0314d", all: "#7049f0", mark: "#2b7fd6" };
 var MMG = null, mmPeople = [];                    // the rules object and who is playing: {id, name, hero, team, uid, seat}
 
@@ -22,12 +20,12 @@ function mmBoard(active = []) {
   box.innerHTML = Object.values(MAP.nodes).map(n => {
     const i = +n.id, here = S.players.filter(p => p.node === i), owner = S.owners[i];
     const flag = S.rival[i] ? `<em class="rival">برهوم</em>` : owner !== undefined ? `<em style="--c:${MMG.S.teams ? MASCOTS[+owner.slice(1)].color : mmColor(S.players.find(p => "p" + p.id === owner))}">${mmWho(owner)}</em>` : "";
-    const trap = Object.prototype.hasOwnProperty.call(S.traps, i) ? `<u>🪤</u>` : "";
-    const shown = here.slice(0, here.length > 4 ? 3 : 4);
+    const trap = Object.prototype.hasOwnProperty.call(S.traps, i) ? `<u><img src="assets/cards/trap.webp" alt=""></u>` : "";
+    const layout = here.length > 8 ? "grid list" : here.length > 6 ? "grid list" : here.length > 4 ? "grid g3" : here.length > 2 ? "grid" : "";
     return `<div class="mmtile ${active.includes(i) ? "now" : ""}" style="left:${n.left}px;top:${n.top}px;--c:${MMK[MM.TYPE[i]]}">
       <img src="assets/${MM_ART[i]}.webp" alt=""><b class="tname">${MM.NAMES[i]}</b>${flag}${trap}
       ${S.dallah === i ? `<div class="mm-dallah"><svg viewBox="0 0 100 100">${EMBLEMS.dallah}</svg><b>${AR(S.price)}</b></div>` : ""}
-      <div class="crew n${shown.length}">${shown.map(p => `<span style="--c:${mmColor(p)}">${hero(p.hero, "happy")}<i>${esc(p.name)}</i></span>`).join("")}${here.length > shown.length ? `<span class="more">+${AR(here.length - shown.length)}</span>` : ""}</div></div>`;
+      <div class="crew n${here.length} ${layout}">${here.map(p => `<span style="--c:${mmColor(p)}">${hero(p.hero, "happy")}<i>${esc(p.name)}</i></span>`).join("")}</div></div>`;
   }).join("");
 }
 /** the top five wallets, and the three closest to the dallah */
@@ -68,6 +66,46 @@ async function mmBuzz(people, label, head, delay) {
   return result;
 }
 
+/* ---------- the games' pace, for choosing the next three cards ---------- */
+/** kind: two of a kind never follow each other. min: minutes, an estimate and not a measurement */
+const PACE = {
+  quiz: ["ask", 6], where: ["ask", 5], emoji: ["ask", 5], proverb: ["ask", 4], feud: ["guess", 6], wave: ["guess", 6],
+  taboo: ["act", 6], backs: ["act", 6], password: ["words", 6], around: ["words", 5], draw: ["draw", 6],
+  liar: ["bluff", 6], bluff: ["bluff", 6], atrash: ["bluff", 6], mandi: ["luck", 6], updown: ["luck", 5],
+  whoami: ["ask", 6], closest: ["number", 6], order: ["sort", 6], ten: ["speed", 6], auction: ["speed", 6], bomb: ["speed", 5], roast: ["laugh", 6],
+};
+const isLong = id => PACE[id][1] >= 6;
+/* ---------- two special rounds of the long night: a question for a free دلّة ---------- */
+const DALLAH_ROUNDS = [4, 9];                                    // rounds 5 and 10
+async function mmDallahQuestion() {
+  const M = MMG.S, cat = pickOne(QUIZ.filter(c => c.name !== "أعلام الدول"));
+  const hard = cat.list.filter(x => x.lv >= 3 && !x.img), [q] = draw("dallahq." + cat.id, hard.length ? hard : cat.list.filter(x => !x.img));
+  mmShow(`${emblem("dallah", "huge")}<h1>سؤال على دلّة!</h1><p>أول جواب صح له دلّة ببلاش. جواب غلط؟ يطلع من السؤال.</p>`, { scores: true });
+  Sound.sting("gold"); mmTell("سؤال على دلّة! عيونكم على التلفزيون");
+  await go("اعرضوا السؤال");
+  const out = new Set(); let win = null;
+  while (!win && out.size < mmPeople.length) {
+    const left = mmPeople.filter(x => !out.has(x.id)), card = `<p class="kicker">${cat.name}</p><div class="panel question"><h2 class="q">${q.q}</h2></div>`;
+    $("#mmboard")?.remove(); view(card, "quizq"); Sound.sting("quiz");
+    let p = null;
+    if (mmAllPhones()) {                                          // every player has a «بس!» button
+      const got = await mmBuzz(left, "بس!", card, 300);
+      const first = left.filter(x => typeof got[x.id] === "number").sort((a, b) => got[a.id] - got[b.id])[0];
+      view(card + `<h2>${first ? esc(first.name) + ": جاوب!" : "ما أحد ضغط"}</h2>`, "quizq");
+      p = first || null;
+    } else {
+      if (!await ask([["أحد جاوب!", true], ["ما أحد عرف", false, "ghost"]])) break;
+      const v = await ask([...left.map(x => [esc(x.name), x.id, "name"]), ["تراجع", "", "ghost"]], "names");
+      if (v === "") continue;
+      p = left.find(x => x.id === v);
+    }
+    if (!p) break;
+    if (await ask([["صح ✓", true, "yes"], ["غلط ✗", false, "no"]])) win = p; else { out.add(p.id); Sound.no(); toast("غلط! ما له إعادة"); }
+  }
+  if (win) { MMG.W(MMG.byId(win.id)).dallah++; Sound.fanfare(); confetti(150); }
+  await mmResult(`${emblem("dallah", "huge")}<h1>${win ? `دلّة لـ${mmWho(MMG.key(MMG.byId(win.id)))}!` : "راحت الدلّة!"}</h1><div class="answer">${q.a[0]}</div>`);
+}
+
 /* ---------- what an event can use ---------- */
 function mmHelpers(a, b) {
   const S = MMG.S;
@@ -85,7 +123,7 @@ function mmHelpers(a, b) {
     /* spoken answers: the host taps each correct one */
     async tally(p, cat, secs, goal) {
       let n = 0;
-      mmShow(`<h2>${esc(p.name)} يعدد</h2><h1>${cat}</h1><div class="mm-card" id="tally">0</div>`);
+      mmShow(`<h2>العدّ على ${esc(p.name)}</h2><h1>${cat}</h1><div class="mm-card" id="tally">0</div>`);
       const clock = timer(secs); let over = false; clock.done.then(() => over = true);
       while (!over && n < goal) {
         const c = await Promise.race([clock.done.then(() => "time"), ask([["✓ صح", "ok", "gold"], ["خلص", "end", "ghost"]])]);
@@ -100,10 +138,11 @@ function mmHelpers(a, b) {
 }
 
 /* ---------- story 1: دلّة الجدّة ---------- */
-const CAST = { host: ["🎙️", "أبو مساعد"], gran: ["👵", "الجدة أم صالح"], rival: ["🤵", "برهوم الفخم"] };
+const CAST = { host: "أبو مساعد", gran: "الجدة أم صالح", rival: "برهوم الفخم" };
+const castFace = who => `<div class="face"><img src="assets/cards/${who}.webp" alt=""></div>`;
 async function mmScene(lines) {
   for (const [who, text] of lines) {
-    mmShow(`<div class="mm-scene ${who}"><div class="face">${CAST[who][0]}</div><h2>${CAST[who][1]}</h2><h1>${text}</h1></div>`);
+    mmShow(`<div class="mm-scene ${who}">${castFace(who)}<h2>${CAST[who]}</h2><h1>${text}</h1></div>`);
     mmTell("عيونك على التلفزيون 👀");
     const c = await Promise.race([ask([["التالي", 1, "ghost"], ["تخطّوا المشهد", "skip", "ghost"]]), mmPause(5000)]);
     $("#screen .act")?.remove();
@@ -160,8 +199,8 @@ async function mmPick() {
   const last = mmTeamName(MMG.rank().at(-1));
   let cards = mmOffer();
   while (true) {
-    mmShow(`<h2>اللعبة الجاية</h2><h1>${esc(last)} يختار</h1>`);
-    Sound.sting("gold"); mmTell(`${last} يختار اللعبة الجاية`);
+    mmShow(`<h2>اللعبة الجاية</h2><h1>الاختيار عند ${esc(last)}</h1>`);
+    Sound.sting("gold"); mmTell(`اختيار اللعبة الجاية عند ${last}`);
     const id = await ask([...cards.map(g => [`${emblem(g.id)}<b>${g.name}</b><small>${mmSide(g) ? "لك لحالك" : "فرق"} · ${g.tag}</small>`, g.id, "tile deal"]),
       ["كروت ثانية", "again", "ghost"], ["كل الألعاب", "all", "ghost"]], "mmdeal");
     if (id === "again") { cards = mmOffer(cards.map(g => g.id)); continue; }
@@ -283,7 +322,7 @@ async function mmTurn(ranks) {
   await offers();
   const taken = (S_.round + 1) % EVENT_EVERY() === 0 && S_.round + 1 < S_.rounds ? await mmEvent() : null;
   const line = react(moves, taken);
-  mmShow(line ? `<div class="mm-scene host"><div class="face">${CAST.host[0]}</div><h1>${line}</h1></div>` : `<h2>الترتيب</h2>`, { scores: true });
+  mmShow(line ? `<div class="mm-scene host">${castFace("host")}<h1>${line}</h1></div>` : `<h2>الترتيب</h2>`, { scores: true });
   await Promise.race([go("الجولة الجاية"), mmPause(line ? 3500 : 2500)]); $("#screen .act")?.remove();
 }
 async function mmTwist() {
@@ -388,6 +427,11 @@ async function mmRun(opening) {
       await mmTeach("how", "كيف تمشي السهرة؟", "كل جولة لعبة كاملة، وترتيبكم فيها خطواتكم. عدّيت خانة الدلّة؟ اشترِها. أكثر دلال يفوز.", "الأول 6 خطوات، والثاني 4، والثالث 3، والباقين خطوتين.");
     }
     while (M.round < M.rounds) {
+      if (!M.short && DALLAH_ROUNDS.includes(M.round) && !M.seen["q" + M.round]) { await mmDallahQuestion(); M.seen["q" + M.round] = 1; save(); }
+      if (M.round === M.rounds - (M.short ? 2 : 3) && !M.seen.double) {
+        await mmScene([["host", M.short ? "آخر جولتين! نقاط الخانات دبل. الأخير يقدر يلحق!" : "آخر 3 جولات! نقاط الخانات دبل. الأخير يقدر يلحق!"]]);
+        M.seen.double = 1; save();
+      }
       if (M.round === M.twist && !M.seen.twist) { M.seen.twist = 1; await mmTwist(); save(); }
       if (M.phase === "pick") {
         const id = await mmPick(), side = mmSide(GAMES[id]);

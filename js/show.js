@@ -3,8 +3,6 @@
 const NAMES = ["تركي", "نوف", "منصور", "دانة", "ريان", "سارة", "فهد", "لمى", "سعود", "هيا", "بندر", "شهد", "ماجد", "غادة", "فيصل", "ريم"];
 const NIGHTS = {
   mm: { name: "لوحة المملكة", sub: "ألعاب كاملة، وبينها اللوحة والدلّة", em: "dallah" },
-  board: { name: "لوحة المملكة (القديمة)", sub: "3 ألعاب، وكل لعبة تمشّيكم على اللوحة", em: "dallah" },
-  grand: { name: "الليلة الكبيرة", sub: "15 جولة على اللوحة، ومفاجآت", em: "crown" },
   quick: { name: "سهرة سريعة", sub: "3 ألعاب ونهائي · نص ساعة تقريبًا", games: 3, em: "bolt" },
   full: { name: "سهرة كاملة", sub: "5 ألعاب ونهائي · ساعة تقريبًا", games: 5, em: "star" },
   quiz: { name: "مسابقة أصابع فوق", sub: "لعبة أصابع فوق لحالها", games: 1, em: "quiz" },
@@ -17,7 +15,7 @@ const usable = g => headcount() >= (g.minPlayers || 2) && (!g.ready || g.ready()
 function home() {
   token++; S = null; Secret.local(false); $("#guide")?.remove(); $("#menuBtn").hidden = true; $("#host")?.remove(); $("#power")?.remove(); setStage("home"); paintBar();
   const saved = store.get("night", null), hall = store.get("hall", []);
-  const resume = saved && saved.v === 4 && saved.live && saved.plan.every(id => GAMES[id]) && saved.at <= saved.plan.length;
+  const resume = saved && saved.v === 4 && saved.live && (saved.mode === "mm" || NIGHTS[saved.mode]) && saved.plan.every(id => GAMES[id]) && saved.at <= saved.plan.length;
   view(`<div class="logo"><b data-t="على مين؟!">على مين؟!</b><small>لعب وضحك لكل المجلس</small></div>
     <div class="parade">${MASCOTS.map((m, k) => `<div style="--d:${k * .18}s">${mascot(k, ["happy", "sly", "wow", "happy"][k])}<span style="--c:${m.color}">${m.team}</span></div>`).join("")}</div>`, "home");
   peopleButton(false);
@@ -55,9 +53,15 @@ async function resumeNight(saved) {
 }
 /** phones if the room opens; if the net is down the night carries on with the screen way */
 async function tryPhones() {
-  view(`<h1>نجهّز الغرفة…</h1>`);
-  try { await ensureRoom(); S.secrets = "phones"; linkPhones(); }
-  catch (e) { console.error(e); S.secrets = "screen"; toast("ما قدرنا نفتح الغرفة. نكمّل على الشاشة."); }
+  while (true) {
+    view(`<h1>نجهّز الغرفة…</h1>`);
+    try { await ensureRoom(); S.secrets = "phones"; linkPhones(); return; }
+    catch (e) {
+      console.error(e);
+      view(`<h1>ما قدرنا نفتح الغرفة</h1><p>شيّكوا على النت.${Room.code ? ` رمز الغرفة: <b dir="ltr">${Room.code}</b>` : ""}</p><p>عنوان دخول الجوالات:<br><b dir="ltr">${ADDRESS()}</b></p>`, "slide");
+      if (!await ask([["جرّبوا مرة ثانية", true, "gold"], ["كمّلوا على الشاشة", false]])) { S.secrets = "screen"; return; }
+    }
+  }
 }
 /** the same people, teams and way of sending secrets for another night */
 function sameFaces() {
@@ -68,14 +72,18 @@ async function night() {
   token++; S ||= newNight(); S.live = false; $("#menuBtn").hidden = true; paintBar(); setStage("home");
   const secrets = S.secrets, format = S.format;
   view(`<h1>أي سهرة تبون؟</h1>`);
-  const mode = await ask([...Object.entries(NIGHTS).map(([id, n]) => [`${emblem(n.em)}<b>${n.name}</b><small>${n.sub}</small>`, id, "tile"]), ["رجوع", "back", "ghost wide"]], "cards grid");
+  const mode = await ask([...Object.entries(NIGHTS).map(([id, n]) => [`${emblem(n.em)}<b>${n.name}</b><small>${n.sub}</small>`, id, "tile"]), ["رجوع", "back", "ghost wide"]], "cards grid nights");
   if (mode === "back") return home();
   let short = false;
   if (mode === "mm") { view(`<h1>كم تطوّل السهرة؟</h1>`); short = await ask([["قصيرة: 6 ألعاب", true, "gold"], ["كاملة: 15 لعبة", false]]); }
   S = newNight(); Object.assign(S, { secrets, format });
   view(`<h1>كيف توصل الأسرار؟</h1><p>بالجوالات: كل سر يوصل لجوال صاحبه.<br>على الشاشة: الكل يغمّض إلا صاحب السر.</p>`, "slide");
   S.secrets = await ask([["بالجوالات", "phones", Net.ready() ? "gold" : ""], ["على الشاشة", "screen", ""]]);
-  if (S.secrets === "phones") { await tryPhones(); if (S.secrets === "phones") await tvDevice(); }
+  if (S.secrets === "phones") {
+    S.people = [];                                               // the list fills as people join, or as the host adds them
+    await tryPhones();
+    if (S.secrets === "phones") await tvDevice(); else S = Object.assign(newNight(), { secrets: "screen", format });
+  }
   view("");
   if (!await rosterPanel()) return night();
   if (mode === "quiz") S.format = "team";
@@ -90,10 +98,6 @@ async function night() {
     }
     start(mode, sel);
   } else if (mode === "quiz") start(mode, ["quiz"]);
-  else if (mode === "grand") {
-    const plan = await previewGrand();
-    plan ? start(mode, plan, mixedSides(plan)) : night();
-  }
   else {
     const plan = nightPlan(mode);
     start(mode, plan, mixedSides(plan));
@@ -130,9 +134,7 @@ function cardGuide() {
 }
 /** the games for a preset night, in the chosen format */
 function nightPlan(mode) {
-  if (mode === "grand") return grandPlan();
-  if (mode !== "board") return mixedLineup(NIGHTS[mode].games);
-  return S.format === "team" ? ["feud", "quiz", "draw"] : mixedLineup(3);
+  return mixedLineup(NIGHTS[mode].games);
 }
 /** a loud, easy opener, then a mix; the quiz board lands in the middle of a full night */
 function lineup(n) {
@@ -145,7 +147,6 @@ function start(mode, plan, solo = sides(plan)) {
   Object.assign(S, { mode, len: mode === "full" ? "full" : "quick", plan, solo, at: 0, live: true });
   S.teams.forEach(t => t.cards = soloNight() ? [] : [pickOne(Object.keys(POWERS))]);
   S.board = null;
-  if (mode === "board" || mode === "grand") newBoard();
   $("#menuBtn").hidden = false; save(); run(true);
 }
 
@@ -177,6 +178,7 @@ const WATCH = {
   closest: "قولوا رقم واحد بس.",
 };
 async function teach(g, h = g.how) {
+  if (Party.on && PHONE_HOW[g.id]) h = { ...h, ...PHONE_HOW[g.id] };
   setStage(g.id);
   if (g.id === "atrash" && Secret.phones) {             // the step-by-step phone slides, and a practice round
     G = g; await instructions();
@@ -199,10 +201,9 @@ async function playRound() {
   gameType = own ? own.type : "team";
   S.boost = null;
   if (!own && !soloNight() && S.at > 0 && T(leader()).score - T(trailer()).score >= 500) S.boost = trailer();
+  gameAt = Date.now();
   await wipe(`<p>${S.plan.length > 1 ? `اللعبة ${AR(S.at + 1)} من ${AR(S.plan.length)}` : "يلا"}</p>${titleArt(g.name, g.id, g.color)}${badge(gameType, true)}`, g.color, g.id);
   G = g;
-  if (S.mode === "grand" && S.at >= S.plan.length - 3) { S.mult = 2; toast("جولة حاسمة: النقاط دبل!"); }
-  if (S.board?.double) { S.mult = 2; S.board.double = false; toast("نقاط هاللعبة دبل!"); }
   if (S.boost != null) { view(`${mascot(S.boost, "sly", "mid")}<h1>دفعة للأخير!</h1><h2>${esc(T(S.boost).name)}: نقاطكم في هاللعبة تزيد النص</h2>`); say("comeback", T(S.boost).name); Sound.ooh(); await go(); }
   await teach(g, (own || g).how);
   const before = S.teams.map(t => t.score), had = S.people.map(p => p.score);
@@ -251,21 +252,12 @@ async function run(opening) {
         : `<h1>الفرق جاهزة</h1><div class="versus">${teamIds().map(k => plate(k, "sly", `<i>${T(k).players.map(esc).join("، ")}</i>`)).join("<em>ضد</em>")}</div><p>تحت كل فريق بطاقة قوة. اضغطوها وقت ما تبون.${S.format === "mix" ? " وكل لاعب له نقاطه." : ""}</p>`, "lineupscreen");
       say("start"); await go("ابدأوا السهرة");
     }
-    const bd = S.board;                              // only the board nights have one
-    if (bd && opening) await boardRules();
-    while (S.at < S.plan.length || bd?.phase === "board") {
-      if (bd?.phase === "board") {                                // the game just played moves everyone
-        await boardTurn(); bd.phase = "game"; save();
-        continue;
-      }
-      if (S.mode === "grand") await grandRound();
+    while (S.at < S.plan.length) {
       await playRound();
       S.at++;
-      if (bd) { boardReward(); bd.phase = "board"; }
       save();
       if (S.at >= S.plan.length) continue;
       await standings();
-      if (bd) continue;                                     // the board carries the surprises
       const last = trailer(); if (!soloNight() && T(last).cards.length < 3) { const c = giveCard(last); toast(`${T(last).name} معهم بطاقة «${c}»`); }
       // the surprises are played by teams, so an individual night only has «صراحة»
       if (S.at % 3) await (S.at % 3 === 1 && !soloNight() ? surprise() : honesty());   // every third game has no surprise
@@ -285,7 +277,7 @@ async function finale() {
   G = { id: "gold", name: "آخر الدلّة", color: "#ffc933" };
   S.mult = 1; S.boost = null; S.ally = null; S.bets = null;
   await wipe(`<p>الجولة الأخيرة</p>${titleArt("آخر الدلّة", "crown", "#ffc933")}`, "#ffc933", "gold");
-  const C = pickOne(QUIZ.filter(c => c.name !== "أعلام الدول")), [q] = draw("final." + C.id, C.list.filter(x => x.lv >= 2)), opts = shuffle(q.a), stakes = [], picks = [];
+  const C = pickOne(QUIZ.filter(c => c.name !== "أعلام الدول")), [q] = draw("final." + C.id, C.list.filter(x => x.lv >= 2 && !x.img)), opts = shuffle(q.a), stakes = [], picks = [];
   view(`<h1>سؤال واحد يقلب كل شي</h1><h2>المجال: <em>${C.name}</em></h2><p>كل فريق يراهن قبل السؤال. جوابكم صح؟ لكم رهانكم. غلط؟ ينخصم.${S.format === "mix" ? " وكل لاعب يقدر يراهن من فريقه لين " + AR(SHARE_MAX) + "." : ""}</p>`); say("twist"); await go("اختاروا رهانكم");
   for (const k of ranking()) {
     const s = T(k).score, levels = [["شوي", Math.max(100, Math.round(s / 40) * 10)], ["النص", Math.max(200, Math.round(s / 20) * 10)], ["كل النقاط!", Math.max(300, s)]];
@@ -314,7 +306,7 @@ async function soloFinale() {
   G = { id: "gold", name: "آخر الدلّة", color: "#ffc933" };
   S.mult = 1; gameType = "solo";
   await wipe(`<p>الجولة الأخيرة</p>${titleArt("آخر الدلّة", "crown", "#ffc933")}${badge("solo", true)}`, "#ffc933", "gold");
-  const C = pickOne(QUIZ.filter(c => c.name !== "أعلام الدول")), [q] = draw("final." + C.id, C.list.filter(x => x.lv >= 2)), opts = shuffle(q.a);
+  const C = pickOne(QUIZ.filter(c => c.name !== "أعلام الدول")), [q] = draw("final." + C.id, C.list.filter(x => x.lv >= 2 && !x.img)), opts = shuffle(q.a);
   view(`<h1>سؤال واحد للكل</h1><h2>المجال: <em>${C.name}</em></h2><p>الجواب الصح له 500 نقطة.</p>`); say("twist"); await go("اعرضوا السؤال");
   const board = reveal => `<p class="kicker">${C.name}</p><div class="panel question"><h2 class="q">${q.q}</h2></div><div class="opts">${opts.map((o, i) => `<div class="o${i} ${reveal ? o === q.a[0] ? "win" : "lose" : ""}"><b>${AR(i + 1)}</b>${o}</div>`).join("")}</div>`;
   view(board(), "quizq"); Sound.sting("quiz"); await timed(45, [["اتفقنا", 1]]);
@@ -411,7 +403,7 @@ async function again() {
   const { mode, plan, solo } = S;
   sameFaces();
   if (c === "new") return night();
-  if (mode === "quick" || mode === "full" || mode === "grand") { const next = nightPlan(mode); return start(mode, next, mixedSides(next)); }
+  if (mode === "quick" || mode === "full") { const next = nightPlan(mode); return start(mode, next, mixedSides(next)); }
   start(mode, plan, solo);
 }
 
@@ -434,7 +426,7 @@ function hostMenu() {
     paintBar(); save(); toast(`${T(k).name}: ${AR(T(k).score)}`);
   });
   const item = (label, fn) => { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { m.remove(); fn(); }; m.querySelector(".items").appendChild(b); };
-  const stop = () => { token++; Secret.local(false); $("#host")?.remove(); S.mult = 1; S.ally = null; S.bets = null; delete S.quiz; Room.changed = null; Secret.clear(); };
+  const stop = () => { token++; Party.stop(); Secret.local(false); $("#host")?.remove(); S.mult = 1; S.ally = null; S.bets = null; delete S.quiz; Room.changed = null; Secret.clear(); };
   item("كمّلوا اللعب", () => {});
   item("دليل البطاقات", cardGuide);
   item("اللاعبين والفرق", () => rosterPanel(true));
@@ -449,7 +441,7 @@ function hostMenu() {
     item("أنهوا السهرة (المزاد الأخير الحين)", () => { stop(); drop(); M.rounds = M.round; save(); mmRun(); });
   } else {
     item("رجّعوا آخر نقاط", undo);
-    if (S.at < S.plan.length) item("أنهوا السهرة (النهائي الحين)", () => { stop(); hideBoard(); S.at = S.plan.length; if (S.board) Object.assign(S.board, { phase: "game", moves: null }); save(); run(); });
+    if (S.at < S.plan.length) item("أنهوا السهرة (النهائي الحين)", () => { stop(); S.at = S.plan.length; save(); run(); });
     if (S.at < S.plan.length) item("تخطّوا هاللعبة", () => { stop(); S.at++; save(); run(); });
   }
   item(Sound.on ? "اكتم الصوت" : "شغّل الصوت", () => Sound.on = !Sound.on);

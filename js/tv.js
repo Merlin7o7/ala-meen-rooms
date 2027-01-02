@@ -148,7 +148,11 @@ function peopleButton(show) {
   $("#stage").appendChild(b);
 }
 
-const qr = text => { const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); };
+const ADDRESS = () => new URL("play.html", location.href).href.replace(/^https?:\/\//, "");
+const qr = text => {
+  try { const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); }
+  catch (e) { console.error(e); return `<div class="noqr">ما طلع المربع.<br>افتحوا العنوان واكتبوا الرمز.</div>`; }
+};
 
 /** publish the names still to answer; «ننتظر سعد ودانة» on the phones that finished */
 let waitingShown = "";
@@ -218,7 +222,7 @@ const atrashHow = { who: "كل اللاعبين. وواحد منهم سؤاله 
   example: ["الأغلبية: «كم فنجال قهوة تشرب؟»", "الأطرش: «كم مرة تفتح جوالك؟»", "الأجوبة: 2 … 3 … «خمسين!»", "الكل صوّت عليه."] };
 async function atrashRun() {
   const total = S.mode !== "mm" ? 3 : live().length > 10 && !Secret.phones ? 1 : 2;     // a big group with eyes shut takes long
-  for (let n = 1; n <= total; n++) await atrashRound(n, total);
+  for (let n = 1; n <= total && fits(n - 1); n++) await atrashRound(n, total);
 }
 game({ id: "atrash", name: "مين الأطرش؟", color: "#b79bff", tag: "لاعب واحد سؤاله غير", how: atrashHow, minPlayers: 3, run: atrashRun });
 GAMES.atrash.solo = { type: "solo", how: atrashHow, run: atrashRun };

@@ -17,9 +17,9 @@ const EVENT_INFO = {
   dive: ["غوصة اللؤلؤ", "map/resort", "اختاروا العمق بالسر. الأعمق نقاطه أكثر. لو واحد بس غاص فيه، ما ياخذ شي."],
   stage: ["مسرح البوليفارد", "map/boulevard", "كلمة سر لك. مثّلها بدون كلام."],
   race: ["الانطلاقة", "map/f1", "جوالك أحمر. صار أخضر؟ اضغط. ضغطت بدري؟ خصم."],
-  hum: ["دندنها", "icons/points", "أغنية سر لك. دندنها بدون كلمات."],
+  hum: ["دندنها", "icons/hum", "أغنية سر لك. دندنها بدون كلمات."],
   lie: ["كذبة وحقيقتين", "map/maraya", "3 أشياء عنك: ثنتين صدق، ووحدة كذبة. والباقين يصيدونها."],
-  seller: ["البائع", "icons/points", "20 ثانية تبيع لنا شي ما له فايدة. والمجلس يقرر."],
+  seller: ["البائع", "icons/seller", "20 ثانية تبيع لنا شي ما له فايدة. والمجلس يقرر."],
   snap: ["سؤال خاطف", "map/mukaab", "أسرع واحد يضغط، ويجاوب بصوته."],
   who: ["مين فينا؟", "map/line", "صوّتوا بالسر. صاحب أكثر أصوات يدافع عن نفسه!"],
 };
@@ -33,14 +33,14 @@ const MMEVENTS = {
     let kick, keep, guesses = {};
     const pitch = (k = "m", ball = "spot") => `<div class="mm-goal"><div class="mm-keeper at-${k}">🧤</div><div class="mm-ball at-${ball}">⚽</div></div>`;
     if (H.phones) {
-      const picks = await H.collect([a, b], s => ({ type: "pick", q: s.id === a.id ? "دورك: التسديد. وين؟" : "دورك: الحراسة. وين النطة؟", options: dirs }), `<h2>${esc(a.name)} يسدد · ${esc(b.name)} يحرس</h2>${pitch()}`, 12);
+      const picks = await H.collect([a, b], s => ({ type: "pick", q: s.id === a.id ? "دورك: التسديد. وين؟" : "دورك: الحراسة. وين النطة؟", options: dirs }), `<h2>التسديد: ${esc(a.name)} · الحراسة: ${esc(b.name)}</h2>${pitch()}`, 12);
       guesses = await H.collect(H.audience([a, b]), () => ({ type: "pick", q: "هدف ولا صد؟", options: [{ id: "g", name: "هدف" }, { id: "s", name: "صد" }] }), `<h2>المجلس: هدف ولا صد؟</h2>${pitch()}`, 10, true);
       kick = picks[a.id] || pickOne(dirs).id; keep = picks[b.id] || pickOne(dirs).id;
       H.show(`<h1>على الكورة: ${esc(a.name)}…</h1>${pitch()}`); await drum(1600);
       H.show(`<h1>سدّد!</h1>${pitch("m", "spot")}`); await sleep(250);
       H.show(`<h1>سدّد!</h1>${pitch(keep, kick)}`); await sleep(900);
     } else {
-      H.show(`<h2>${esc(a.name)} يسدد · ${esc(b.name)} يحرس</h2><h1>على ثلاثة، الاثنين يأشرون بيدهم!</h1>${pitch()}<p>نفس الاتجاه؟ صد.</p>`);
+      H.show(`<h2>التسديد: ${esc(a.name)} · الحراسة: ${esc(b.name)}</h2><h1>على ثلاثة، الاثنين يأشرون بيدهم!</h1>${pitch()}<p>نفس الاتجاه؟ صد.</p>`);
     }
     const goal = H.phones ? kick !== keep : await H.ask([["هدف ⚽", true, "gold"], ["صدّة 🧤", false]]);
     const winner = goal ? a : b, money = { [winner.id]: 200 };

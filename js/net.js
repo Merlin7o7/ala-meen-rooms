@@ -33,22 +33,24 @@ const Net = (() => {
   }
 
   let db, offset = 0;
-  const load = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("ما قدرنا نتصل")); document.head.appendChild(s); });
+  /* a part that does not arrive must end in a message, not in waiting for ever */
+  const within = (p, ms = 15000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("ما قدرنا نتصل")), ms))]);
+  const load = src => within(new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error("ما قدرنا نتصل")); }; s.addEventListener("error", e => e.stopPropagation()); document.head.appendChild(s); }));
   return Object.assign(api, {
     async init() {
       const v = "https://www.gstatic.com/firebasejs/13.5.1/firebase-";
       await load(v + "app-compat.js"); await load(v + "auth-compat.js"); await load(v + "database-compat.js");
-      firebase.initializeApp(window.FIREBASE_CONFIG);
+      if (!firebase.apps.length) firebase.initializeApp(window.FIREBASE_CONFIG);
       // the same anonymous id comes back after a refresh or a locked phone
       const auth = firebase.auth();
-      const user = await new Promise(r => { const off = auth.onAuthStateChanged(u => { off(); r(u); }); });
-      api.uid = (user || (await auth.signInAnonymously()).user).uid;
+      const user = await within(new Promise(r => { const off = auth.onAuthStateChanged(u => { off(); r(u); }); }));
+      api.uid = (user || (await within(auth.signInAnonymously())).user).uid;
       db = firebase.database();
       db.ref(".info/serverTimeOffset").on("value", s => offset = s.val() || 0);
     },
     now: () => Date.now() + offset,
     stamp: () => firebase.database.ServerValue.TIMESTAMP,
-    async get(p) { return (await db.ref(p).get()).val(); },
+    async get(p) { return (await within(db.ref(p).get())).val(); },
     set: (p, v) => db.ref(p).set(v),
     remove: p => db.ref(p).remove(),
     on(p, cb) { const ref = db.ref(p), f = s => cb(s.val()); ref.on("value", f, () => cb(null)); return () => ref.off("value", f); },

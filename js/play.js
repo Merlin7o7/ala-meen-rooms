@@ -22,17 +22,26 @@ function show(html) { if (html !== drawn) { drawn = html; $("#main").innerHTML =
 /* ---------- joining ---------- */
 function joinForm(err = "") {
   const picks = [{ name: keep.get("name"), hero: +keep.get("hero") || 0 }];
-  let people = 1;
+  let people = 1, taken = new Set();
+  const look = async c => {                                       // which characters are already gone in this room
+    const m = /^[A-Z]{4}$/.test(c) && await Net.get(`rooms/${c}/meta`).catch(() => null);
+    const next = new Set(Object.entries(m?.heroes || {}).filter(([sid]) => !sid.startsWith(Net.uid + "_")).map(([, h]) => h));
+    if (next.size >= 16 || (next.size === taken.size && [...next].every(h => taken.has(h)))) return;
+    taken = next;
+    picks.forEach((p, i) => { if (taken.has(p.hero)) p.hero = [...Array(16).keys()].find(k => !taken.has(k) && k !== picks[1 - i]?.hero) ?? p.hero; });
+    if ($("#join")) paint();
+  };
   const paint = () => {
     drawn = ""; const values = [...document.querySelectorAll("[data-name]")].map(x => x.value), typed = $("#code")?.value;
     show(`<h1>دخول اللعبة</h1>${Q.get("r") ? "" : `<input id="code" class="code" maxlength="4" placeholder="رمز الغرفة" autocomplete="off" autocapitalize="characters" value="${esc(typed ?? code)}">`}
       ${Array.from({ length: people }, (_, i) => `<input data-name="${i}" maxlength="14" placeholder="${i ? "اسم اللاعب الثاني" : "اسمك"}" value="${esc(values[i] ?? picks[i].name ?? "")}">
-        <div class="heroes">${HEROES.map((h, k) => `<button data-hero="${i}.${k}" class="${picks[i].hero === k ? "on" : ""}" aria-label="${h.name}">${hero(k, "happy")}</button>`).join("")}</div>`).join("")}
+        <div class="heroes">${[...Array(16).keys()].map(k => `<button data-hero="${i}.${k}" class="${picks[i].hero === k ? "on" : ""}" ${taken.has(k) ? "disabled" : ""} aria-label="${HEROES[k % 8].name}${k > 7 ? " بنظارة" : ""}">${hero(k, "happy")}</button>`).join("")}</div>`).join("")}
       <p class="err">${err}</p><button class="btn" id="join">دخول</button>
       <button class="btn ghost" id="two">${people === 1 ? "لاعبين على جوال واحد" : "أنا لحالي"}</button>`);
     document.querySelectorAll("[data-hero]").forEach(b => b.onclick = () => { const [i, k] = b.dataset.hero.split(".").map(Number); picks[i].hero = k; paint(); });
     $("#two").onclick = () => { people = 3 - people; picks[1] ||= { name: "", hero: 1 }; paint(); };
     $("#join").onclick = join;
+    if ($("#code")) $("#code").oninput = e => look(e.target.value.trim().toUpperCase());
   };
   const join = async () => {
     const names = [...document.querySelectorAll("[data-name]")].map(x => x.value.trim());
@@ -48,7 +57,7 @@ function joinForm(err = "") {
     keep.set("name", names[0]); keep.set("hero", picks[0].hero);
     me = { seats }; enter();
   };
-  paint();
+  paint(); look(code);
 }
 
 /* ---------- inside a room ---------- */
@@ -76,7 +85,8 @@ function sameVersion() {
 
 function header() {
   const names = Object.values(me?.seats || {});
-  $("#head").innerHTML = names.length ? `${hero(names[0].hero, "happy")}<b>${names.map(s => esc(s.name)).join(" و")}</b><span dir="ltr">${code}</span><button id="cards">🃏 دليل البطاقات</button><button id="help" aria-label="الشرح">؟</button>` : "";
+  const mine = Object.keys(me?.seats || {})[0];
+  $("#head").innerHTML = names.length ? `${hero(meta?.heroes?.[`${Net.uid}_${mine}`] ?? names[0].hero, "happy")}<b>${names.map(s => esc(s.name)).join(" و")}</b><span dir="ltr">${code}</span><button id="cards">🃏 دليل البطاقات</button><button id="help" aria-label="الشرح">؟</button>` : "";
   const h = $("#help"); if (h) h.onclick = () => sheet(screen_.game === "mm" ? BOARD_RULES : RULES);
   const c = $("#cards"); if (c) c.onclick = () => sheet(`<h2>دليل البطاقات</h2>${Cards.groups(!!meta?.short).map(g => `<h2 style="color:${g.color}">${g.title}</h2>${g.later ? "<p>تطلع بعد نص السهرة</p>" : ""}${g.note ? `<p>${g.note}</p>` : ""}${g.cards.map(x => Cards.face(x)).join("")}`).join("")}`);
 }
@@ -123,6 +133,17 @@ function paint() {
     const sent = ids.some(i => inbox[i]);
     return void show(`${screen_.round ? `<h2>${screen_.round}</h2>` : ""}<div class="big">${sent ? "✅" : "📺"}</div><h1>${sent ? "وصل جوابك ✓" : esc(screen_.now || "عيونك على التلفزيون")}</h1>${screen_.wait ? `<p>ننتظر ${esc(screen_.wait)}.</p>` : sent ? "<p>عيونك على التلفزيون</p>" : ""}`);
   }
+  // a button to be first: everyone on this phone sees theirs at once, with nothing to open
+  const buzzers = waiting.filter(i => inbox[i].type === "buzz");
+  if (buzzers.length) {
+    if (show(`<h2>${esc(inbox[buzzers[0]].q)}</h2>${buzzers.map(i => `<button class="lamp buzz" data-b="${i}">${esc(inbox[i].label)}${ids.length > 1 ? `<small>${esc(me.seats[i].name)}</small>` : ""}</button>`).join("")}<p class="err"></p>`))
+      document.querySelectorAll("[data-b]").forEach(b => b.onpointerdown = () => {
+        const i = b.dataset.b, t = inbox[i]; if (!t) return;
+        b.onpointerdown = null; b.disabled = true;
+        Net.set(path(`outbox/${Net.uid}/${i}`), { step: t.step, v: String(Math.max(0, Math.round(Net.now() - t.since))) }).catch(() => { $(".err").textContent = "ما وصل"; });
+      });
+    return;
+  }
   const seat = waiting[0], task = inbox[seat], who = esc(me.seats[seat].name), key = seat + task.step;
   // on a shared phone, nothing private appears until the right person says they are holding it
   if (ids.length > 1 && shownFor !== key) {
@@ -130,7 +151,7 @@ function paint() {
     return;
   }
   // a secret never appears by itself
-  if ((task.type === "secret" || task.type === "text") && revealed !== key) {
+  if ((task.type === "secret" || task.type === "text" || task.type === "draw") && revealed !== key) {
     if (show(`<div class="big">🙈</div><h1>عندك سر</h1><p>تأكد ما أحد يشوف</p><button class="btn" id="peek">ورّني</button>`)) $("#peek").onclick = () => { revealed = key; paint(); };
     return;
   }
@@ -142,6 +163,14 @@ function paint() {
       const go = () => { const v = $("#ans").value.trim(); v ? send(v) : $(".err").textContent = "الجواب فاضي"; };
       $("#send").onclick = go; $("#ans").onkeydown = e => { if (e.key === "Enter") go(); };
     }
+  } else if (task.type === "number") {
+    if (show(`${clock}<h2>رقمك سر</h2><div class="q">${esc(task.q)}</div><input id="num" inputmode="numeric" maxlength="7" placeholder="اكتب رقم" autocomplete="off" enterkeyhint="send"><p class="err"></p><button class="btn" id="send">أرسل</button>`)) {
+      const go = () => { const v = $("#num").value.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, ""); v ? send(v) : $(".err").textContent = "اكتب رقم"; };
+      $("#send").onclick = go; $("#num").onkeydown = e => { if (e.key === "Enter") go(); };
+    }
+  } else if (task.type === "draw") {
+    if (show(`<h2>ارسم: ${esc(task.word)}</h2><canvas id="sketch" width="760" height="570"></canvas><div class="pens">${PEN_COLORS.map((c, i) => `<button data-pen="${i}" class="${i ? "" : "on"}" style="background:${c}">${i === 5 ? "ممحاة" : ""}</button>`).join("")}<button data-wipe>امسح الكل</button></div><p class="err">بدون حروف ولا أرقام</p>`)) sketch(task);
+    return;
   } else if (task.type === "menu") {
     if (show(`${clock}<h1>${esc(task.q)}</h1><p class="sub">${esc(task.sub)}</p>${task.options.map(o => `<button class="btn opt" data-v="${esc(o.id)}">${cardOf(o.id)}<b>${esc(o.name)}</b><span>${AR(esc(o.note))}</span><em>${esc(o.tag)}</em></button>`).join("")}<p class="err"></p>`))
       document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => send(b.dataset.v));
@@ -168,6 +197,25 @@ function paint() {
     document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => send(b.dataset.v));
   }
   tick();
+}
+const PEN_COLORS = ["#120c1c", "#e8344e", "#1f7ae0", "#19a35a", "#ffb000", "#fffdf6"];
+/** draw here, and send the strokes in small batches so the TV follows the finger */
+function sketch(task) {
+  const cv = $("#sketch"), c = cv.getContext("2d"), base = path(`players/${Net.uid}/draw`);
+  let pen = 0, down = false, batch = [], last = null, n = 0;
+  const push = o => Net.set(`${base}/k${String(Date.now()).slice(-9)}${String(n++ % 1000).padStart(3, "0")}`, { s: task.step, ...o }).catch(() => { $(".err") && ($(".err").textContent = "ما وصل. شيّك على النت"); });
+  const blank = () => { c.fillStyle = "#fffdf6"; c.fillRect(0, 0, cv.width, cv.height); };
+  const flush = () => { if (batch.length) { push({ c: pen, p: batch.join(" ") }); batch = []; } };
+  const at = e => { const r = cv.getBoundingClientRect(), f = v => Math.round(Math.max(0, Math.min(999, v * 1000))); return [f((e.clientX - r.left) / r.width), f((e.clientY - r.top) / r.height)]; };
+  const line = (a, b) => { c.strokeStyle = PEN_COLORS[pen]; c.lineWidth = pen === 5 ? 46 : 10; c.beginPath(); c.moveTo(a[0] * .76, a[1] * .57); c.lineTo(b[0] * .76 + .01, b[1] * .57); c.stroke(); };
+  blank(); c.lineCap = c.lineJoin = "round";
+  Net.remove(base).catch(() => {}).then(() => push({ r: 1 }));          // old strokes go first                                                   // "I have the word": the TV starts its clock
+  const timer = setInterval(() => { if (!cv.isConnected) return clearInterval(timer); flush(); }, 150);
+  cv.onpointerdown = e => { e.preventDefault(); down = true; cv.setPointerCapture?.(e.pointerId); last = at(e); batch = [last.join(",")]; line(last, last); };
+  cv.onpointermove = e => { if (!down) return; const p = at(e); if (!batch.length) batch.push(last.join(",")); batch.push(p.join(",")); line(last, p); last = p; };
+  cv.onpointerup = cv.onpointercancel = () => { down = false; flush(); };
+  document.querySelectorAll("[data-pen]").forEach(b => b.onclick = () => { flush(); pen = +b.dataset.pen; document.querySelectorAll("[data-pen]").forEach(x => x.classList.toggle("on", x === b)); });
+  $("[data-wipe]").onclick = () => { batch = []; blank(); push({ x: 1 }); };
 }
 const cardOf = id => { const c = Cards.find(id.startsWith("trap:") ? "trap" : id.startsWith("item:") ? id.slice(5) : id); return c ? `<i class="mini" style="--c:${c.color}">${Cards.pic(c)}</i>` : ""; };
 function tick() { const el = $(".time"); if (el) el.textContent = AR(Math.max(0, Math.ceil((until - Net.now()) / 1000))); }
@@ -204,7 +252,11 @@ function paintHost() {
 /* ---------- start ---------- */
 (async () => {
   if (!Net.ready()) return show(`<h1>الغرف مو جاهزة</h1>`);
-  try { await Net.init(); } catch { return show(`<h1>ما فيه نت</h1><p>شيّك على النت وحدّث الصفحة</p>`); }
+  try { await Net.init(); } catch {
+    show(`<h1>ما قدرنا نتصل</h1><p>شيّك على النت.${code ? ` رمز الغرفة: <b dir="ltr">${esc(code)}</b>` : ""}</p><p>العنوان:<br><b dir="ltr">${esc((location.origin + location.pathname).replace(/^https?:\/\//, ""))}</b></p><button class="btn" id="again">جرّب مرة ثانية</button>`);
+    $("#again").onclick = () => location.reload();
+    return;
+  }
   // already in this room? go straight back to where you were
   const mine = code && await Net.get(path(`players/${Net.uid}`)).catch(() => null);
   if (mine?.seats) { me = mine; meta = await Net.get(path("meta")); return enter(); }

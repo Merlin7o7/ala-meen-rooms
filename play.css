@@ -41,3 +41,7 @@ main+#host{border-top:0}
 .gcard h3{font:400 28px Lalezar;color:#1d1550}.gcard p{font:700 17px Plex}.gcard b{font:400 22px/1.5 Lalezar}.gcard em{font:700 14px Plex;font-style:normal;background:var(--c);color:#fff;border-radius:8px;padding:0 10px}
 .btn.opt .mini{align-self:center;font-style:normal}.btn.opt .mini img,.btn.opt .mini svg{width:40px;height:40px;object-fit:contain}.btn.opt .mini span{font-size:30px}
 #rules{text-align:center}#rules ol{text-align:right}
+.heroes button:disabled{opacity:.18;filter:grayscale(1)}
+.lamp.buzz{width:min(78vw,300px);height:min(78vw,300px);background:var(--red);font-size:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0 auto 14px}.lamp.buzz small{font-size:26px}.lamp.buzz:disabled{opacity:.4}
+#sketch{width:100%;aspect-ratio:4/3;background:var(--cream);border-radius:14px;touch-action:none}
+.pens{display:flex;gap:6px;width:100%}.pens button{flex:1;height:44px;border-radius:12px;border:3px solid #120c1c;font:400 16px Lalezar;color:#120c1c}.pens button.on{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold)}.pens [data-wipe]{flex:2;background:var(--cream)}

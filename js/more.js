@@ -252,7 +252,7 @@ const addGame = (g, solo) => { game(g); GAMES[g.id].solo = solo; };
 
 /* ═════════ قنبلة الكلام ═════════ */
 async function bomb(solo) {
-  for (let r = 0, total = rounds(3, 5); r < total; r++) {
+  for (let r = 0, total = rounds(3, 5); r < total && fits(r); r++) {
     const [cat] = draw("bomb", MORE.bomb);
     scene(`${bigNum(r + 1, "قنبلة")}<h1>${cat}</h1><p>قول وحدة وسلّم الدور. لا تكرر!</p>`); await go("ولّع الفتيل");
     let fused = false, i = solo ? rnd(live().length) : rnd(S.teams.length);
@@ -286,7 +286,7 @@ addGame({ id: "bomb", name: "قنبلة الكلام", color: "#ff6a3d", tag: "�
 /* ═════════ المزاد ═════════ */
 const BIDS = [3, 4, 5, 6, 7, 8, 10, 12, 15];
 async function auction(solo) {
-  for (let r = 0, total = rounds(3, 5); r < total; r++) {
+  for (let r = 0, total = rounds(3, 5); r < total && fits(r); r++) {
     const [cat] = draw("auction", MORE.auction);
     scene(`${bigNum(r + 1, "مزاد")}<h1>${cat}</h1><p>زايدوا بصوت عالي: «نعد 5!»… «7!»</p>`); say("start"); await go("وقّفوا المزاد");
     let w;
@@ -315,7 +315,7 @@ addGame({ id: "auction", name: "المزاد", color: "#ffc933", tag: "زايد 
 
 /* ═════════ كلمة السر ═════════ */
 async function password(solo) {
-  for (let r = 0, total = solo ? turns(4, 6) : rounds(3, 5); r < total; r++) {
+  for (let r = 0, total = solo ? turns(4, 6) : rounds(3, 5); r < total && fits(r); r++) {
     const [word] = draw("password", MORE.password);
     const givers = solo ? [nextPerson()] : teamIds().map(k => ({ k, name: nextPlayer(k) }));
     scene(`<h1>${solo ? "الملمّح" : "الملمّحين"}</h1>${chipsRow(givers.map(g => g.name))}<p>${solo ? "تلميحة كلمة وحدة، والكل يخمّن" : "كل ملمّح يلمّح لفريقه"}</p>`); await go("يلا");
@@ -349,10 +349,10 @@ addGame({ id: "password", name: "كلمة السر", color: "#4cc3ff", tag: "ت�
 /* ═════════ ظهرك للشاشة ═════════ */
 async function backs(solo) {
   const total = solo ? turns(3, 5) : S.teams.length;
-  for (let i = 0; i < total; i++) {
+  for (let i = 0; i < total && fits(i, solo ? 1 : S.teams.length); i++) {
     const p = solo ? nextPerson() : null, k = solo ? p.team : ranking().reverse()[i % S.teams.length], name = solo ? p.name : nextPlayer(k);
     scene(`${solo ? who(p, "wow") : plate(k, "wow", `<i>${esc(name)}</i>`)}<h1>ظهرك للشاشة!</h1><p>${solo ? "الكل يمثّل لك" : "فريقك يمثّل لك"} بدون ولا صوت</p>`); await go("اقعد وعطنا ظهرك");
-    const { got } = await sprint(`<p class="kicker">${esc(name)} يخمّن</p>`, 60, () => draw("act", MORE.act)[0]);
+    const { got } = await sprint(`<p class="kicker">التخمين على ${esc(name)}</p>`, 60, () => draw("act", MORE.act)[0]);
     scene(`<div class="stamp gold">خلص!</div>${solo ? who(p, "happy", `<i>+${AR(got * 100)}</i>`) : plate(k, "happy", `<i>+${AR(got * 100)}</i>`)}<p>عرف ${AR(got)}</p>`);
     if (solo) {
       soloAward({ [p.id]: got * 100 }, "ظهرك للشاشة"); await go("أحسن ممثل؟");
@@ -374,11 +374,11 @@ addGame({ id: "backs", name: "ظهرك للشاشة", color: "#2fd6b5", tag: "ا
 const aroundCard = () => { const [w, no] = draw("around", MORE.around)[0]; return `<div class="answer">${w}</div><p class="nos">ممنوع: ${no}</p>`; };
 async function around(solo) {
   const total = solo ? rounds(3, 5) : S.teams.length;
-  for (let i = 0; i < total; i++) {
+  for (let i = 0; i < total && fits(i, solo ? 1 : S.teams.length); i++) {
     const k = solo ? 0 : ranking().reverse()[i % S.teams.length], [a, b] = solo ? duo() : [];
     const name = solo ? a.name : nextPlayer(k);
-    scene(solo ? `${duoHtml(a, b, "يوصف لـ")}<p>${esc(b.name)} ظهره للشاشة، والباقين يراقبون الممنوعات</p>` : `${plate(k, "wow", `<i>${esc(name)} يوصف</i>`)}<p>فريقه ظهرهم للشاشة، والخصوم يراقبون الممنوعات</p>`); await go("جاهزين");
-    const { got, fouls } = await sprint(`<p class="kicker">${esc(name)} يوصف</p>`, 45, aroundCard, "قال ممنوع!");
+    scene(solo ? `${duoHtml(a, b, "يوصف لـ")}<p>${esc(b.name)} ظهره للشاشة، والباقين يراقبون الممنوعات</p>` : `${plate(k, "wow", `<i>الوصف على ${esc(name)}</i>`)}<p>فريقه ظهرهم للشاشة، والخصوم يراقبون الممنوعات</p>`); await go("جاهزين");
+    const { got, fouls } = await sprint(`<p class="kicker">الوصف على ${esc(name)}</p>`, 45, aroundCard, "قال ممنوع!");
     const pts = Math.max(0, got * 100 - fouls * 50);
     scene(`<div class="stamp gold">خلص!</div>${solo ? duoHtml(a, b, "و") : plate(k, "happy")}<h2>${AR(got)} صح · ${AR(fouls)} ممنوع · ${AR(pts)} نقطة${solo ? " لكل واحد" : ""}</h2>`);
     if (solo) soloAward({ [a.id]: pts, [b.id]: pts }, "لف ودوّر"); else award({ [k]: pts }, "لف ودوّر");
@@ -396,7 +396,8 @@ addGame({ id: "around", name: "لف ودوّر", color: "#b79bff", tag: "اوص�
 
 /* ═════════ فوق ولا تحت ═════════ */
 async function updown(solo) {
-  for (let i = 0, total = solo ? turns(4, 6) : S.teams.length * rounds(1, 2); i < total; i++) {
+  if (Party.on) return updownPhones(solo);
+  for (let i = 0, total = solo ? turns(4, 6) : S.teams.length * rounds(1, 2); i < total && fits(i, solo ? 1 : S.teams.length); i++) {
     const p = solo ? nextPerson() : null, k = solo ? p.team : i % S.teams.length;
     const [label, items] = MORE.updown[i % MORE.updown.length], deck = shuffle(items);
     const face = solo ? who(p, "wow") : plate(k, "wow");
@@ -420,6 +421,37 @@ async function updown(solo) {
     await NEXT(i, total);
   }
 }
+/** with phones every player runs their own pot on the same cards; a team takes the average of its players */
+async function updownPhones(solo) {
+  for (let i = 0, total = rounds(2, 3); i < total && fits(i); i++) {
+    const [label, items] = MORE.updown[(i + rnd(MORE.updown.length)) % MORE.updown.length], deck = shuffle(items);
+    const pot = Object.fromEntries(live().map(p => [p.id, 0])), out = new Set(), kept = new Set();
+    scene(`<h1>${label}</h1><p>فوق ولا تحت؟ كل لاعب يختار على جواله، ورصيده له</p>`); await go("يلا");
+    for (let at = 0; at + 1 < deck.length && at < 5; at++) {
+      const playing = live().filter(p => !out.has(p.id) && !kept.has(p.id));
+      if (!playing.length) break;
+      const [an, av] = deck[at], [bn, bv] = deck[at + 1];
+      const pair = hide => `<p class="kicker">${label}</p><div class="updown"><div><b>${an}</b><i>${AR(av)}</i></div><div class="q2"><b>${bn}</b><i>${hide ? "؟" : AR(bv)}</i></div></div>`;
+      // without a phone it is asked out loud, one shared list of choices for all of them
+      const aloud = playing.filter(p => !Secret.seat(p)).some(p => pot[p.id]);
+      const got = await Secret.collect(playing, s => { const mine = Secret.seat(s); return { type: "pick", q: `${bn}: فوق ولا تحت ${AR(av)}؟${mine ? ` رصيدك ${AR(pot[s.id])}` : ""}`, options: [{ id: "u", name: "▲ فوق" }, { id: "d", name: "▼ تحت" }, ...((mine ? pot[s.id] : aloud) ? [{ id: "k", name: "احفظ الرصيد" }] : [])] }; }, pair(true), 20, { open: true });
+      for (const p of playing) {
+        const v = got[p.id];
+        if (v === "k") kept.add(p.id);
+        else if (v === "u" || v === "d") (av === bv || (bv > av) === (v === "u")) ? pot[p.id] += 100 : (pot[p.id] = 0, out.add(p.id));
+      }
+      scene(`${pair(false)}<div class="chips">${live().map(p => `<i class="${out.has(p.id) ? "off" : ""}">${esc(p.name)} ${AR(pot[p.id])}</i>`).join("")}</div>`); Sound.sting("gold"); await go("كمّلوا");
+    }
+    if (solo) soloAward(Object.fromEntries(Object.entries(pot).filter(([, v]) => v)), "فوق ولا تحت");
+    else {
+      const share = {};
+      for (const k of teamIds()) { const mine = live().filter(p => p.team === k); share[k] = mine.length ? Math.round(mine.reduce((n, p) => n + pot[p.id], 0) / mine.length / 10) * 10 : 0; }
+      award(share, "فوق ولا تحت");
+      scene(`<h1>رصيد الفرق</h1><div class="results">${teamIds().map(k => plate(k, share[k] ? "happy" : "sad", `<i>+${AR(share[k])}</i>`)).join("")}</div>`); await go();
+    }
+    await NEXT(i, total);
+  }
+}
 addGame({ id: "updown", name: "فوق ولا تحت", color: "#5be39a", tag: "خمّن واطمع على قدك",
   how: { who: "كل فريق بدوره، ويتشاور.", goal: "اجمعوا أكبر رصيد، ولا يطير.", steps: ["يطلع شي ورقمه، وبعده شي ثاني مخفي رقمه.", "رقمه فوق ولا تحت؟", "صح؟ كمّلوا أو احفظوا. غلط؟ طار الرصيد."],
     score: "كل صح 100 نقطة، لين 500.", end: "لكل فريق دور أو دورين.", example: ["برج إيفل 330.", "برج خليفة: فوق!", "صح، 100 نقطة… تحفظونها؟", "طمعوا وغلطوا: صفر."] },
@@ -431,7 +463,7 @@ addGame({ id: "updown", name: "فوق ولا تحت", color: "#5be39a", tag: "خ
 
 /* ═════════ فكّها and كمّل المثل: first one right ═════════ */
 async function race(solo, { id, name, list, total, show, worth }) {
-  for (let i = 0; i < total; i++) {
+  for (let i = 0; i < total && fits(i, solo ? 1 : S.teams.length); i++) {
     const [q, a] = draw(id, list)[0];
     scene(`<p class="kicker">${AR(i + 1)} من ${AR(total)}</p>${show(q)}`, "racescreen");
     const out = new Set(), clock = timer(30);
@@ -439,12 +471,13 @@ async function race(solo, { id, name, list, total, show, worth }) {
     while (win === null) {
       const open = solo ? live().filter(p => !out.has(p.id)) : teamIds().filter(k => !out.has(k));
       if (!open.length) break;
-      const r = await Promise.race([clock.done.then(() => "time"), ask([["أحد جاوب!", "buzz"], ["اكشفوا الجواب", "time", "ghost"]])]);
-      $("#screen .act")?.remove();
-      if (r === "time") break;
+      const pressers = solo ? open : live().filter(p => open.includes(p.team));
+      const got = await Party.race(pressers, [["أحد جاوب!", "buzz"], ["اكشفوا الجواب", "time", "ghost"]], "", [clock.done.then(() => ({ tap: "time" }))]);
+      if (got.tap === "time") break;
       clock.pause(true);
       let w;
-      if (solo) w = await pickPlayer(open, "مين؟", "تراجع");
+      if (got.buzz) { w = solo ? got.buzz : got.buzz.team; $(".kicker").innerHTML = `${esc(got.buzz.name)} ضغط أول. جاوب!`; }
+      else if (solo) w = await pickPlayer(open, "مين؟", "تراجع");
       else w = await ask([...open.map(k => teamButton(k)), ["تراجع", -1, "ghost"]], "teams");
       if (w === null || w === -1) { clock.pause(false); continue; }
       const right = await ask([["صح ✓", true, "yes"], ["غلط ✗", false, "no"]]);
@@ -471,12 +504,12 @@ for (const [id, name, color, tag, make, what, ex] of [
 /* ═════════ على الميزان ═════════ */
 const scale = (l, r, mark) => `<div class="scale"><b>${l}</b><div>${Array.from({ length: 10 }, (_, i) => `<i class="${mark === i + 1 ? "on" : ""}">${AR(i + 1)}</i>`).join("")}</div><b>${r}</b></div>`;
 async function wave(solo) {
-  for (let i = 0, total = solo ? turns(3, 5) : S.teams.length * rounds(1, 2); i < total; i++) {
+  for (let i = 0, total = solo ? turns(3, 5) : S.teams.length * rounds(1, 2); i < total && fits(i, solo ? 1 : S.teams.length); i++) {
     const p = solo ? nextPerson() : null, k = solo ? p.team : i % S.teams.length, name = solo ? p.name : nextPlayer(k);
     const [l, r] = draw("wave", MORE.wave)[0], target = 1 + rnd(10);
     scene(`${solo ? who(p, "wow") : plate(k, "wow", `<i>${esc(name)}</i>`)}<h1>الملمّح</h1>${scale(l, r)}`); await go("يلا");
     await Secret.show([{ to: [solo ? p : personOf(k, name)], q: `${l} 1 ↔ 10 ${r}`, word: `رقمك ${AR(target)}` }]);
-    scene(`<p class="kicker">${esc(name)} قال مثال…</p>${scale(l, r)}<p>${solo ? "كل واحد يختار رقم في راسه، وعلى ثلاثة ارفعوا أصابعكم" : "تناقشوا واتفقوا على رقم"}</p>`);
+    scene(`<p class="kicker">المثال من ${esc(name)}…</p>${scale(l, r)}<p>${solo ? "كل واحد يختار رقم في راسه، وعلى ثلاثة ارفعوا أصابعكم" : "تناقشوا واتفقوا على رقم"}</p>`);
     if (solo) {
       await go("جاهزين"); await chant("ارفعوا أصابعكم");
       scene(`<h1>الرقم كان</h1>${scale(l, r, target)}`); Sound.sting("gold"); await go("مين قرّب؟");

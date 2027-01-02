@@ -81,14 +81,19 @@ game({ id: "draw", name: "ارسمها", color: "#2fd6b5", tag: "ارسم وفر
     example: ["دانة تشوف: «ساهر».", "ترسم سيارة وكاميرا تفلّش.", "الفريق: «حادث! تصوير!… ساهر!»", "جواب سريع: 300 نقطة."] },
   async run() {
     const n = S.teams.length, turns = n === 2 ? 4 : n;
-    for (let t = 0; t < turns; t++) {
+    for (let t = 0; t < turns && fits(t, S.teams.length); t++) {
       const k = (ranking().at(-1) + t) % n, who = nextPlayer(k), [word] = draw("drawing", DRAWINGS);
-      await Secret.show([{ to: [personOf(k, who)], q: "ارسمها", word }]);
-      scene(`<div class="padhead">${plate(k, "sly")}<h2>${esc(who)} يرسم</h2></div><div class="padwrap"><canvas id="pad" width="1500" height="560"></canvas><div class="pens">${["#120c1c", "#e8344e", "#1f7ae0", "#19a35a", "#ffb000", "#fffdf6"].map((c, i) => `<button data-pen="${c}" class="${i ? "" : "on"}" style="background:${c}">${i === 5 ? "مسح" : ""}</button>`).join("")}<button data-wipe>امسح الكل</button></div></div>`, "drawscreen");
-      sketchPad();
+      const drawer = personOf(k, who);
+      let close = async () => {};
+      if (Secret.seat(drawer)) close = await Party.sketch(drawer, word, plate(k, "sly"), 60);
+      else {
+        await Secret.show([{ to: [drawer], q: "ارسمها", word }]);
+        scene(`<div class="padhead">${plate(k, "sly")}<h2>الرسم على ${esc(who)}</h2></div><div class="padwrap"><canvas id="pad" width="1500" height="560"></canvas><div class="pens">${["#120c1c", "#e8344e", "#1f7ae0", "#19a35a", "#ffb000", "#fffdf6"].map((c, i) => `<button data-pen="${c}" class="${i ? "" : "on"}" style="background:${c}">${i === 5 ? "مسح" : ""}</button>`).join("")}<button data-wipe>امسح الكل</button></div></div>`, "drawscreen");
+        sketchPad();
+      }
       const clock = timer(60), pressed = ask([["خمّنوها ✓", "yes", "yes"], ["ما خمّنوها", "no", "no"]]);
       const r = await Promise.race([clock.done.then(() => "time"), pressed]);
-      const left = clock.left(); clock.stop(); $("#screen .act")?.remove();
+      const left = clock.left(); clock.stop(); $("#screen .act")?.remove(); await close();
       if (r === "yes") {
         const pts = left > 40 ? 300 : 200;
         scene(`${stamp("خمّنوها!", "yes")}<div class="answer">${word}</div>${plate(k, "happy", `<i>+${AR(pts)}</i>`)}`); award({ [k]: pts }, "ارسمها"); stat(k, "right");

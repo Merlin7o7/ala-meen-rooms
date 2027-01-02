@@ -103,7 +103,7 @@ button.name.t0{box-shadow:inset 0 -14px 0 #ffc933,0 8px 0 var(--ink)}button.name
 .goal{font:400 64px/1.3 Lalezar;color:var(--cream)}
 .steps{list-style:none;display:flex;gap:30px;counter-reset:s}
 .steps li{counter-increment:s;width:520px;background:var(--cream);color:var(--ink);border:6px solid var(--ink);border-radius:30px;padding:14px 28px 18px;font-size:42px;line-height:1.4;box-shadow:0 12px 0 var(--c)}
-.steps li::before{content:counter(s,arabic-indic);display:block;width:90px;height:90px;margin:-4px auto 6px;border-radius:50%;background:var(--c);border:5px solid var(--ink);font:400 58px/82px Lalezar}
+.steps li::before{content:counter(s);display:block;width:90px;height:90px;margin:-4px auto 6px;border-radius:50%;background:var(--c);border:5px solid var(--ink);font:400 58px/82px Lalezar}
 .score{background:rgba(10,6,24,.82);border:4px solid var(--gold);border-radius:22px;padding:8px 36px;font-weight:700;font-size:42px}
 .score span{display:block;font-weight:400}
 .special{font-size:40px;max-width:1600px;background:rgba(10,6,24,.82);border-radius:18px;padding:4px 28px}
@@ -162,7 +162,7 @@ button.name.t0{box-shadow:inset 0 -14px 0 #ffc933,0 8px 0 var(--ink)}button.name
 .feud button.open{background:var(--cream);color:var(--ink);animation:flip .5s both}.feud button.open i{color:#b8323a}
 @keyframes flip{from{transform:rotateX(90deg)}to{transform:none}}
 .strikes{display:flex;gap:10px}.strikes i{font:400 70px/1 Lalezar;font-style:normal;color:rgba(255,255,255,.22)}.strikes i.on{color:var(--red);text-shadow:0 5px 0 var(--ink)}
-.peek{list-style:arabic-indic inside;font:400 56px/1.6 Lalezar;columns:2;column-gap:100px;text-align:right}
+.peek{list-style:decimal inside;font:400 56px/1.6 Lalezar;columns:2;column-gap:100px;text-align:right}
 
 /* ---------- mandi ---------- */
 .potart{width:420px;height:357px;flex:none;overflow:visible}
@@ -343,6 +343,7 @@ button.name.t0{box-shadow:inset 0 -14px 0 #ffc933,0 8px 0 var(--ink)}button.name
 .quizq.photo .qhead{transform:scale(.85)}
 .qphoto{width:940px;height:830px;background:#fffdf6;border:8px solid var(--ink);border-radius:30px;overflow:hidden}
 .qphoto img{width:100%;height:100%;object-fit:contain}
+.qphoto{position:relative}.qphoto figcaption{position:absolute;left:12px;bottom:8px;font:400 20px Plex;color:var(--ink);background:rgba(255,253,246,.85);border-radius:8px;padding:0 10px}
 .quizq.photo .q{font-size:64px}.quizq.photo .opts{width:860px}
 .quizq .q{font-size:60px;line-height:1.35}
 #bar .card u{position:static}
@@ -704,3 +705,41 @@ body.remote:not(.local-turn) #screen .ring{pointer-events:none}
 #screen .chip.chip{background:var(--cream);color:#1d1550;border:4px solid var(--c);font-size:28px;padding:0 12px}#screen .chip.chip b{color:#1d1550;font-size:32px}#screen .mm-tiles.many .chip.chip b{font-size:26px}
 /* opened from the host's phone: its buttons stay on that phone */
 body.remote #menu.fromphone,body.remote #people.fromphone{visibility:hidden}body.remote #guide .guidebar button{display:none}
+
+/* ☰ stays inside the board: it never covers a tile */
+#stage:has(#mmboard) #menuBtn{left:226px;right:auto;bottom:226px}
+/* full names on a tile, however many are standing on it */
+.mmtile .crew.grid{display:grid;grid-template-columns:repeat(2,102px);justify-content:center;align-content:end;gap:1px 3px}
+.mmtile .crew.grid span,.mmtile .crew.grid.g3 span{width:auto;min-width:0}
+.mmtile .crew.grid .hero{width:42px;height:60px}.mmtile .crew.grid i{font-size:22px;line-height:24px;max-width:102px}
+.mmtile .crew.grid.g3{grid-template-columns:repeat(3,68px)}.mmtile .crew.g3 .hero{width:40px;height:56px}.mmtile .crew.g3 i{font-size:19px;line-height:22px;max-width:68px;padding:0 1px}
+.mmtile .crew.list{grid-template-columns:repeat(2,102px)}
+.mmtile .crew.list span{flex-direction:row;justify-content:flex-start;gap:1px;background:var(--c);border:2px solid #120c1c;border-radius:6px;height:20px;overflow:hidden}
+.mmtile .crew.list .hero{width:16px;height:18px;flex:none}.mmtile .crew.list i{border:0;font-size:17px;line-height:17px;max-width:84px;padding:0}
+.mmtile .crew i{text-overflow:ellipsis}
+/* the cards that choose the night, readable from the sofa */
+.act.cards.grid.nights{gap:20px}.act.cards.grid.nights button.tile{width:430px;min-height:290px;font-size:52px;padding:10px}
+.act.cards.grid.nights button .emblem{width:84px;height:84px}.act.cards.grid.nights button small{font-size:32px;line-height:1.3;opacity:.85}
+.act.cards.grid.nights button.wide{min-height:80px;font-size:40px}
+.mm-scene .face{line-height:0}.mm-scene .face img{height:340px;width:auto;filter:drop-shadow(0 10px 0 rgba(0,0,0,.25))}
+.mmtile u img{width:58px;height:58px;display:block}
+#roster aside .addr{font-size:24px;word-break:break-all;color:#cfc8ff}
+.noqr{color:#120c1c;font-size:34px;padding:30px;text-align:center}
+#pad.fromphone-pad{width:760px;height:570px}.phonedraw .padhead{margin:0}.phonedraw{gap:12px!important}
+.act.teams.people.many{gap:6px}.act.teams.people.many .team{width:340px;font-size:28px;padding:2px 8px}.act.teams.people.many .team .hero{width:40px;height:58px}
+.guesses.many{gap:10px}.guesses.many li{font-size:30px;padding:2px 18px}.guesses.many li span{font-size:42px}
+#screen .act.teams.people.many .team span{font-size:40px;line-height:1.3}#screen .act.teams.people.many{max-width:1860px}
+.picscreen:has(.act.names) .screenframe{height:440px}.picscreen .act.names{gap:12px}.picscreen .act.names button.name{min-width:200px;font-size:40px}
+.mm-done+.chips,.chips:has(i:nth-child(9)){gap:10px;max-width:1800px}.chips:has(i:nth-child(9)) i{font-size:32px;padding:0 14px}
+.updown:has(+.chips){gap:24px}.updown:has(+.chips)>div{padding:8px;gap:0}.updown:has(+.chips) b{min-height:90px;font-size:52px}.updown:has(+.chips) i{font-size:100px}
+.potscreen:has(.act.many){gap:6px!important}.potscreen:has(.act.many) .heat{font-size:110px;line-height:1;margin:0}.potscreen:has(.act.many) h2{margin:0}
+#screen .chips:has(i:nth-child(9)) i{font-style:normal;font-size:38px;background:var(--cream);color:var(--ink);border-radius:14px;padding:0 16px}#screen .chips:has(i:nth-child(9)) i.off{opacity:.45}
+/* 37 categories and growing: eight across, and they still fit one screen */
+#screen.catscreen{gap:12px;padding-top:12px}.catscreen h2{margin:0}
+#screen .act.catgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:10px;width:1840px;max-width:1840px}
+#screen .act.catgrid button{min-width:0;width:100%;height:112px;padding:2px 6px;font-size:32px;line-height:1.15}
+#screen .act.catgrid button small{font-size:20px;display:block}
+#screen.teach{gap:4px}#screen.teach .title b{font-size:92px}#screen.teach .title .emblem{width:84px;height:84px}
+/* the story characters leave room for their words and the buttons */
+#screen.mm .mm-scene{gap:6px}#screen.mm .mm-scene .face img{height:260px}#screen.mm .mm-scene h1{font-size:52px;line-height:1.35;margin:0}#screen.mm .mm-scene h2{margin:0}
+#screen.teach{padding-top:0;padding-bottom:0}

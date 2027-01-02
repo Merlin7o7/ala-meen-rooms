@@ -137,19 +137,19 @@
       for (const p of S.players) {
         const w = key(p), n = p.node, t = TYPE[n], x = p.choice === "bold" ? 2 : 1, r = { id: p.id, node: n, lines: [] };
         const add = (text, v = 0, card) => r.lines.push([text, v ? pay(w, v) : 0, card]);     // card: which picture goes with it
-        const owner = S.traps[n];
+        const owner = S.traps[n], late = S.round >= S.rounds - (S.short ? 2 : 3) ? 2 : 1;   // the last rounds pay double
         if (owner && owner !== w) {
           if (use(w, "shield")) add("الدرع صدّ الكمين", 0, "shield");
           else { const v = -pay(w, -C.TRAP * x); S.wallets[owner].money += v; r.lines.push(["وقعت في كمين", -v, "trap"]); r.trapped = owner; }
         }
-        if (t === "points") add("نقاط", C.POINTS * x);
+        if (t === "points") add("نقاط", C.POINTS * x * late);
         else if (t === "luck") {
           const [text, v, extra] = pick(LUCK[side(n)]);
           if (extra === "item") { const item = pick(Object.keys(ITEMS)), got = give(w, item); add(got ? "لك " + got : `لك ${C.NO_ITEM} نقطة`, 0, got ? item : "box"); }
           else if (extra === "jam") { if (x === 2) add("زحمة", -C.JAM_BOLD); p.jam = true; add(text, 0, "jam"); }
           else if (extra === "scooter") { p.node = (p.node + 2) % N; add(text, C.SCOOTER * x, "scooter"); }
-          else add(text, v * x, typeof Cards === "undefined" ? undefined : Cards.ofLuck(text));
-        } else if (t !== "start") add(NAMES[n], C.LAND * x);
+          else add(text, v * x * (v > 0 ? late : 1), typeof Cards === "undefined" ? undefined : Cards.ofLuck(text));
+        } else if (t !== "start") add(NAMES[n], C.LAND * x * late);
         if (t === "mark") {
           if (S.rival[n]) add("رسوم برهوم", -C.TOLL * x);
           else if (S.owners[n] !== undefined && S.owners[n] !== w) { S.wallets[S.owners[n]].money += C.RENT * x; r.rent = S.owners[n]; }

@@ -2,21 +2,40 @@
    land in the same list. Names, characters and teams are saved for next time. */
 "use strict";
 const MAX_PLAYERS = 16;
-const freshName = () => NAMES.find(n => !live().some(p => p.name === n)) || "لاعب " + AR(live().length + 1);
+/* with phones there are no sample names: a name is typed on a phone, or by the host */
+const freshName = () => {
+  const free = n => !live().some(p => p.name === n);
+  if (S.secrets !== "phones") return NAMES.find(free) || "لاعب " + AR(live().length + 1);
+  let i = 1; while (!free("لاعب " + AR(i))) i++;
+  return "لاعب " + AR(i);
+};
+/** no two players share a character while a free one is left: `want` if free, else the next free one after it */
+function freeHero(people, want = 0, except = null) {
+  const used = new Set(people.filter(p => p !== except && !p.out).map(p => p.hero));
+  for (let k = 0; k < 16; k++) if (!used.has((want + k) % 16)) return (want + k) % 16;
+  return want % 16;
+}
+/** the phones show which characters are gone, and which one each player ended up with */
+function publishHeroes() {
+  if (!Room.code || !S) return;
+  const taken = Object.fromEntries(live().filter(p => p.phone).map(p => [p.phone, p.hero]));
+  const others = live().filter(p => !p.phone).map(p => p.hero);
+  Net.set(Room.path("meta/heroes"), { ...taken, ...Object.fromEntries(others.map((h, i) => ["x" + i, h])) }).catch(() => {});
+}
 
 /** a night built from the saved list (or a starter list of four) */
 function newNight() {
   let last = store.get("roster", null);
-  if (!last?.length) last = [0, 1].map(k => ({ name: MASCOTS[k].team, players: [NAMES[k * 2], NAMES[k * 2 + 1]] }));
+  if (!(last?.reduce((n, t) => n + t.players.length, 0) >= 2)) last = [0, 1].map(k => ({ name: MASCOTS[k].team, players: [NAMES[k * 2], NAMES[k * 2 + 1]] }));
   const S_ = { v: 4, format: "mix", secrets: "screen", people: [], pturn: 0, solo: [], teams: last.map(t => newTeam(t.name, [])), plan: [], at: 0, mode: "quick", len: "quick", mult: 1, boost: null, hist: [], recap: [], most: [], live: false, ignored: [] };
   last.forEach((t, k) => t.players.forEach(x => {
     const i = S_.people.length;
-    if (i < MAX_PLAYERS) S_.people.push({ id: i, name: x.name ?? x, team: k, hero: x.hero ?? i % 16, score: 0, dallah: 0, phone: null });
+    if (i < MAX_PLAYERS) S_.people.push({ id: i, name: x.name ?? x, team: k, hero: freeHero(S_.people, x.hero ?? i % 16), score: 0, dallah: 0, phone: null });
   }));
   return S_;
 }
 function addPerson(team, name, hero_, phone = null) {
-  const p = { id: S.people.length, name, team, hero: hero_ ?? S.people.length % 16, score: 0, dallah: 0, phone };
+  const p = { id: S.people.length, name, team, hero: freeHero(S.people, hero_ ?? S.people.length % 16), score: 0, dallah: 0, phone };
   S.people.push(p);
   return p;
 }
@@ -27,6 +46,7 @@ function syncTeams() {
   store.set("roster", S.teams.map((t, k) => ({ name: t.name, players: members(k).map(p => ({ name: p.name, hero: p.hero })) })));
   if (typeof mmSync === "function") mmSync();
   if (S.live) { save(); paintBar(); }
+  publishHeroes();
 }
 /** put every joined phone against a name: same name, or a new player */
 function linkPhones() {
@@ -36,7 +56,7 @@ function linkPhones() {
     if (S.ignored.includes(s.sid) || live().some(p => p.phone === s.sid)) continue;
     let p = live().find(p => p.name.trim() === s.name.trim() && !Room.players[p.phone?.split("_")[0]]);
     if (!p) { if (live().length >= MAX_PLAYERS) continue; p = addPerson(smallestTeam(), s.name, s.hero); p.auto = true; }
-    else p.hero = s.hero;
+    else p.hero = freeHero(S.people, s.hero, p);
     p.phone = s.sid; changed = true;
   }
   if (changed) syncTeams();
@@ -65,7 +85,7 @@ function rosterPanel(mid = false) {
           <div class="rows">${members(k).map(p => `<div><button data-hero="${p.id}" title="الشخصية">${hero(p.hero, "happy")}</button><input data-p="${p.id}" data-n="p${p.id}" maxlength="14" value="${esc(p.name)}">
             <button data-move="${p.id}" title="فريق ثاني">⇄</button>${phones ? `<button data-link="${p.id}" class="${Secret.seat(p) ? "on" : ""}" title="الجوال">📱</button>` : ""}<button data-del="${p.id}" title="شيلوه">✕</button></div>`).join("")}</div>
           <button class="add" data-add="${k}" ${live().length >= MAX_PLAYERS ? "disabled" : ""}>+ لاعب</button></section>`).join("")}
-        ${phones ? `<aside><div class="qr">${qr(PLAY_URL())}</div><div class="code" dir="ltr">${Room.code}</div><p>امسحوا المربع، واكتبوا نفس اسمكم.</p>
+        ${phones ? `<aside><div class="qr">${qr(PLAY_URL())}</div><div class="code" dir="ltr">${Room.code}</div><p>امسحوا المربع، واكتبوا أساميكم.<br>أو افتحوا العنوان واكتبوا الرمز:</p><p class="addr" dir="ltr">${ADDRESS()}</p>
           <button data-hostphone>جوال المضيف: ${Room.host && Room.players[Room.host] ? esc(Object.values(Room.players[Room.host].seats)[0].name) : askForHost() ? "أول جوال يدخل ينسأل" : "ما اخترتوا"}</button></aside>` : ""}</div>
         ${mid ? "" : `<p class="dnd">🔕 شغّلوا «عدم الإزعاج» على الجهاز المربوط بالتلفزيون، عشان ما تطلع رسائلكم الخاصة.</p>`}
         <footer><button class="gold" data-ok>${mid ? "رجوع للعبة" : "جاهزين"}</button>${mid ? "" : `${S.teams.length < 4 ? "<button data-team-add>+ فريق</button>" : ""}${S.teams.length > 2 ? "<button data-team-del>− فريق</button>" : ""}<button data-back>رجوع</button>`}</footer>`;
@@ -73,11 +93,11 @@ function rosterPanel(mid = false) {
       box.querySelectorAll("[data-t]").forEach(e => e.oninput = () => { S.teams[+e.dataset.t].name = e.value || MASCOTS[+e.dataset.t].team; syncTeams(); });
       box.querySelectorAll("[data-p]").forEach(e => e.oninput = () => { if (!e.value.trim()) return; person(e.dataset.p).name = e.value.trim(); person(e.dataset.p).auto = false; syncTeams(); });
       const on = (sel, f) => box.querySelectorAll(`[${sel}]`).forEach(b => b.onclick = () => { Sound.unlock(); Sound.tap(); f(b.getAttribute(sel)); paint(); });
-      on("data-hero", id => { person(id).hero = (person(id).hero + 1) % 16; syncTeams(); });
+      on("data-hero", id => { const p = person(id); p.hero = freeHero(S.people, (p.hero + 1) % 16, p); syncTeams(); });
       on("data-move", id => { const p = person(id); if (mid && members(p.team).length <= 1) return toast("كل فريق يحتاج لاعب"); p.team = (p.team + 1) % S.teams.length; syncTeams(); });
       on("data-del", id => {
         const p = person(id);
-        if (live().length <= 2) return toast("أقل شي لاعبين");
+        if ((mid || S.secrets !== "phones") && live().length <= 2) return toast("أقل شي لاعبين");
         if (mid && members(p.team).length <= 1) return toast("كل فريق يحتاج لاعب");
         p.out = true; if (p.phone) S.ignored.push(p.phone); p.phone = null; syncTeams();
       });
@@ -91,7 +111,7 @@ function rosterPanel(mid = false) {
       });
       on("data-fmt", id => S.format = id);
       on("data-hostphone", () => { const uids = ["", ...Object.keys(Room.players)]; Room.host = uids[(uids.indexOf(Room.host) + 1) % uids.length]; Net.set(Room.path("meta/host"), Room.host); });
-      on("data-team-add", () => { S.teams.push(newTeam(MASCOTS[S.teams.length].team, [])); addPerson(S.teams.length - 1, freshName()); syncTeams(); });
+      on("data-team-add", () => { S.teams.push(newTeam(MASCOTS[S.teams.length].team, [])); if (S.secrets !== "phones") addPerson(S.teams.length - 1, freshName()); syncTeams(); });
       on("data-team-del", () => { const k = S.teams.length - 1; for (const p of members(k)) p.team = p.id % k; S.teams.pop(); syncTeams(); });
       box.querySelector("[data-ok]").onclick = () => {
         if (live().length < 2) return toast("أقل شي لاعبين");
@@ -111,6 +131,6 @@ function rosterPanel(mid = false) {
       if (focus) { const e = box.querySelector(`[data-n="${focus}"]`); e?.focus(); e?.setSelectionRange(caret, caret); }
     };
     Room.changed = () => { linkPhones(); paint(); };
-    linkPhones(); paint();
+    linkPhones(); publishHeroes(); paint();
   });
 }

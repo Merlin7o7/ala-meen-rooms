@@ -72,7 +72,7 @@ async function uncover(item, list, line) {
 
 async function bluffSolo() {
   const n = live().length, liarsPer = Math.max(2, Math.min(n >= 9 ? 4 : 3, n - 2));
-  for (let r = 0, total = rounds(3, 5); r < total; r++) {
+  for (let r = 0, total = rounds(3, 5); r < total && fits(r); r++) {
     const [q] = draw("bluff", BLUFFS.map(b => b.q)), item = BLUFFS.find(b => b.q === q);
     const liars = []; while (liars.length < liarsPer) { const p = nextPerson(); if (!liars.includes(p)) liars.push(p); }
     scene(`${bigNum(r + 1, "سؤال")}<h1>الكذابين هالمرة</h1><div class="results people">${liars.map(p => who(p)).join("")}</div><p>كل واحد يكتب كذبته لحاله، والباقين ما يشوفون</p>`); await go("يلا");
@@ -102,7 +102,7 @@ async function bluffSolo() {
 }
 
 async function bluffTeams() {
-  for (let r = 0, total = rounds(3, 4); r < total; r++) {
+  for (let r = 0, total = rounds(3, 4); r < total && fits(r); r++) {
     const [q] = draw("bluff", BLUFFS.map(b => b.q)), item = BLUFFS.find(b => b.q === q), lies = [];
     scene(`${bigNum(r + 1, "سؤال")}<h1>كل فريق يألّف جواب</h1><p>تشاوروا بشويش، وواحد منكم يكتب</p>`); await go("يلا");
     const writers = teamIds().map(k => ({ ...(members(k).find(p => Secret.seat(p)) || { id: -1 - k, name: T(k).name, team: k }) }));

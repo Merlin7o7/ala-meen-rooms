@@ -2,11 +2,29 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<script>
+/* any part of the page that fails to load: say so, with the room code and the address. Never an empty screen */
+(() => {
+  let shown = false;
+  const fail = () => {
+    if (shown) return; shown = true;
+    const saved = k => { try { return JSON.parse(localStorage.getItem("alameen." + k)); } catch { return null; } };
+    const code = (new URLSearchParams(location.search).get("r") || saved("room")?.code || "").toUpperCase();
+    const address = new URL("play.html", location.href).href.replace(/^https?:\/\//, "");
+    const box = document.createElement("div"); box.id = "loadfail";
+    box.style.cssText = "position:fixed;inset:0;z-index:99999;background:#120c1c;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;padding:5vw;font:700 min(5vw,44px) sans-serif";
+    box.innerHTML = "<p>ما تحمّلت الصفحة كاملة. شيّكوا على النت.</p>" + (/^[A-Z]{4}$/.test(code) ? "<p>رمز الغرفة: <b dir=ltr>" + code + "</b></p>" : "") + "<p>العنوان:<br><b dir=ltr style='word-break:break-all'>" + address + "</b></p><button style='font:inherit;padding:2vh 6vw;border:0;border-radius:20px;background:#ffc933;color:#120c1c' onclick='location.reload()'>حدّثوا الصفحة</button>";
+    (document.body || document.documentElement).appendChild(box);
+  };
+  addEventListener("error", e => { if (e.target?.src?.includes("gstatic.com")) return;
+    if (e.target?.tagName === "SCRIPT" || e.target?.tagName === "LINK" && e.target.rel === "stylesheet") fail(); }, true);
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#140c3a">
 <meta name="robots" content="noindex">
 <title>على مين؟! — جوالي</title>
-<link rel="stylesheet" href="play.css?v=e55718d610">
+<link rel="stylesheet" href="play.css?v=2f39cf01e5">
 </head>
 <body>
 <header id="head"></header>
@@ -15,14 +33,14 @@
 <main id="main"><h1>لحظة…</h1></main>
 <section id="host" hidden></section>
 <div id="rules" hidden></div>
-<script src="js/digits.js?v=e55718d610"></script>
-<script src="js/config.js?v=e55718d610"></script>
-<script src="js/art.js?v=e55718d610"></script>
-<script src="js/heroes.js?v=e55718d610"></script>
-<script src="js/net.js?v=e55718d610"></script>
-<script src="js/mm-rules.js?v=e55718d610"></script>
-<script src="js/mm-events.js?v=e55718d610"></script>
-<script src="js/cards.js?v=e55718d610"></script>
-<script src="js/play.js?v=e55718d610"></script>
+<script src="js/digits.js?v=2f39cf01e5"></script>
+<script src="js/config.js?v=2f39cf01e5"></script>
+<script src="js/art.js?v=2f39cf01e5"></script>
+<script src="js/heroes.js?v=2f39cf01e5"></script>
+<script src="js/net.js?v=2f39cf01e5"></script>
+<script src="js/mm-rules.js?v=2f39cf01e5"></script>
+<script src="js/mm-events.js?v=2f39cf01e5"></script>
+<script src="js/cards.js?v=2f39cf01e5"></script>
+<script src="js/play.js?v=2f39cf01e5"></script>
 </body>
 </html>
